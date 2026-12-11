@@ -27,7 +27,7 @@ Para a visão geral do produto e os objetivos que guiam as decisões de projeto,
 | [Como adicionar suporte a uma plataforma](./guias/como-adicionar-plataforma.md) | `cfg(desktop)`/`cfg(mobile)`, módulos `platform/`, padrão de comando espelhado |
 | [Como adicionar um emulador](./guias/como-adicionar-emulador.md) | Entrada no catálogo `profiles.toml`, teste de detecção, descoberta automática |
 | [Como adicionar um idioma](./guias/como-adicionar-idioma.md) | Passo a passo para um novo locale em `react-i18next` |
-| [Como configurar o tooling pendente](./guias/setup-tooling-pendente.md) | O que ainda falta configurar (Codecov, proteção de branch, secrets do Android) |
+| [Como configurar o tooling pendente](./guias/setup-tooling-pendente.md) | O que ainda exige ação manual (Codecov, proteção de branch, secrets e build local do Android) |
 
 ## Referência
 
@@ -43,7 +43,7 @@ Para a visão geral do produto e os objetivos que guiam as decisões de projeto,
 | --- | --- |
 | [Arquitetura](./explicacao/arquitetura.md) | Visão geral, diagrama de componentes, fluxo de dados de um sync, módulos do backend |
 | [Provedores de storage](./explicacao/provedores-de-storage.md) | Trait `RemoteProvider`, os quatro provedores concretos, atribuição de dispositivo sem `appProperties` |
-| [Autenticação](./explicacao/autenticacao.md) | PKCE parametrizado por provedor, proxy Cloudflare Worker, fluxo desktop e mobile, armazenamento de tokens |
+| [Autenticação](./explicacao/autenticacao.md) | PKCE parametrizado por provedor, clients nativos, fluxo desktop (loopback) e mobile (deep link), armazenamento de segredos |
 | [Sincronização e conflitos](./explicacao/sincronizacao-e-conflitos.md) | Motor de decisão do sync: sem manifest, com manifest, conflito explícito |
 | [Configurações](./explicacao/configuracoes.md) | Nome do dispositivo, categorias por emulador, gatilhos automáticos, notificações, backup, banda |
 | [Monitoramento de processos](./explicacao/monitoramento-processos.md) | Process watcher, debounce assimétrico, máquina de estados |

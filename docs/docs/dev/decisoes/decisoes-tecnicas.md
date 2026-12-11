@@ -32,49 +32,32 @@ Alternativa `drive` rejeitada por excesso de permissão e fricção de publicaç
 
 ---
 
-## Proxy Worker esconde o `client_secret`
+## Clients OAuth nativos, sem proxy de token
 
-**Contexto**: o token endpoint do Google exige `client_secret`. Compilado no binário
-(`option_env!`), ele é extraível de uma release (`strings`/descompilador) e pode ser usado
-para abusar das credenciais do app conforme a base de usuários cresce.
+**Contexto**: o token endpoint do Google exige `client_secret` mesmo com PKCE. Compilado no
+binário, ele é extraível de uma release. Uma versão anterior do app intermediava a troca de
+token por um Cloudflare Worker que guardava o secret, e usava um único client do tipo "Web
+application" para desktop e Android, com o Worker também fazendo o papel de redirect do
+mobile.
 
-**Escolha**: um Cloudflare Worker minúsculo intermedia `/token` e `/refresh`, guardando o
-`client_secret` como secret cifrado do Cloudflare. O app só conhece a URL pública do Worker
-e um `PROXY_SECRET` compartilhado (header `X-Proxy-Secret`). No CI, apenas `CLIENT_ID`,
-`TOKEN_PROXY_URL` e `PROXY_SECRET` são injetados: o `client_secret` nunca entra no GitHub.
+**Escolha**: clients nativos por plataforma, sem servidor intermediário. No desktop, um
+client Google do tipo **Aplicativo para computador**, com redirect loopback e o secret
+embutido no binário. No Android, um client Google do tipo **Android**, sem secret, com
+redirect no scheme do client ID invertido (`com.googleusercontent.apps.<prefixo>:/oauth2redirect`).
+Dropbox e OneDrive usam clients públicos com PKCE puro nas duas plataformas.
 
-**Justificativa**: o `client_secret` deixa de existir em qualquer artefato distribuído ou
-versionado. O redirect continua sendo o loopback `http://127.0.0.1:<porta>` tratado pelo app:
-o Worker **não** é redirect URI, então o cliente OAuth permanece do tipo **Desktop app**
-(único que aceita loopback em porta arbitrária).
+**Justificativa**: num app instalado o secret do client desktop não é confidencial por
+definição (RFC 8252, e a própria documentação do Google parte desse princípio); o que
+protege a troca do code é o PKCE mais o `state`. O Worker protegia um segredo que não
+precisava de proteção, ao custo de um serviço a manter, de um segredo compartilhado
+embutido no app e de um ponto extra de falha no login. Sem ele, nenhum segredo próprio do
+projeto fica embutido, e o login depende só do provedor.
 
-**Trade-off aceito**: o `PROXY_SECRET` ainda é embutido no binário, logo extraível: barra
-abuso casual e permite rotação, mas não é segredo forte. A proteção real é o `client_secret`
-fora do binário. Suficiente para o porte do projeto; atestação de cliente fica fora de escopo.
-
-Detalhes em [Autenticação](../explicacao/autenticacao.md).
-
----
-
-## Evolução do client OAuth: de "Desktop app only" para client Web único (desktop + Android)
-
-**Contexto**: o design original do proxy Worker (acima) assumia um único cliente OAuth tipo
-"Desktop app" (loopback `127.0.0.1`). Ao adicionar suporte Android, três tentativas de tipo de
-client falharam: "Desktop app" rejeita custom URI schemes; "Web application" rejeita esses
-schemes na UI do Console; "Android" (Google Sign-In SDK) não aceita o fluxo PKEC baseado em
-browser usado pelo app (retorna `invalid_request`).
-
-**Escolha**: um único client OAuth tipo **Web application**, com duas redirect URIs
-registradas: `http://127.0.0.1` (desktop, qualquer porta) e `https://<worker>/oauth/callback`
-(Android). O Worker ganhou um endpoint novo, `GET /oauth/callback`, que recebe o `code` do
-Google e faz um redirect 302 para o deep link `com.slot2sync.app:/oauth2redirect?...`; o app
-mobile escuta esse deep link e troca o `code` no `/token` do Worker normalmente.
-`SLOT2SYNC_GOOGLE_CLIENT_ID_ANDROID` (client dedicado da tentativa anterior) foi removido,
-desktop e mobile passaram a compartilhar as mesmas variáveis de ambiente.
-
-**Justificativa**: um client único simplifica a configuração (uma entrada no Google Console,
-não uma por plataforma) e reaproveita a infraestrutura do Worker já existente para esconder o
-`client_secret`: o endpoint `/oauth/callback` só faz um redirect, não expõe nenhum segredo.
+**Custo aceito**: o client Android é amarrado ao SHA-1 da keystore, então debug e release
+têm client IDs e schemes diferentes, e o scheme entra no build pela opção `--config` em vez
+de ficar fixo no `tauri.conf.json`. O `build.rs` falha o build Android quando o scheme não
+bate com o client ID, para o erro aparecer na compilação e não como um login que nunca
+volta ao app. Detalhes em [Autenticação](../explicacao/autenticacao.md).
 
 ---
 
@@ -83,8 +66,8 @@ não uma por plataforma) e reaproveita a infraestrutura do Worker já existente 
 **Contexto**: app desktop nativo não tem como guardar um client secret de verdade.
 
 **Escolha**: PKCE (RFC 7636) com redirect para `127.0.0.1:porta-efêmera` (RFC 8252). O
-client secret exigido pelo Google para clientes Desktop vem de env, nunca do código, e a
-segurança real vem do PKCE.
+client secret exigido pelo Google para clientes desktop é embutido em build-time a partir
+de variável de ambiente (nunca versionado), e a segurança real vem do PKCE.
 
 **Justificativa**: padrão da indústria para apps instalados (rclone, gcloud SDK). O
 `code_verifier` nunca trafega na URL de autorização; só o `challenge` S256. `state`
@@ -96,11 +79,15 @@ aleatório protege contra CSRF.
 
 **Contexto**: onde guardar refresh e access tokens.
 
-**Escolha**: refresh token no keychain nativo do SO (`keyring`); access token só em
-memória, renovado automaticamente com margem de 60s.
+**Escolha**: refresh token no keychain nativo do SO (`keyring`) no desktop; no Android, numa
+tabela do SQLite privado do app, com cada valor cifrado por uma chave do Android Keystore.
+Access token só em memória, renovado automaticamente com margem de 60s.
 
-**Justificativa**: keychain é o local seguro do SO para segredos. Access token é efêmero
-e não precisa persistir. **Tokens nunca cruzam a boundary**: o frontend só vê
+**Justificativa**: keychain é o local seguro do SO para segredos. No Android a crate de
+keyring não tem suporte, e a chave do Keystore não sai do hardware/serviço do sistema, então
+uma cópia do banco não leva o token legível. Os dados do app ficam fora do backup do
+dispositivo, e um segredo que não pode mais ser decifrado é descartado (novo login). Access
+token é efêmero e não precisa persistir. **Tokens nunca cruzam a boundary**: o frontend só vê
 `AuthStatus`. A trait de storage permite fallback futuro no Linux (Secret Service ausente
 em setups minimalistas).
 

@@ -49,30 +49,37 @@ As dependências do Rust são baixadas automaticamente na primeira compilação
 
 ## 3. Configurar as credenciais OAuth
 
-Sem credenciais o app **sobe normalmente**, mas o botão de conectar ao Drive retorna um
-erro explicativo. Para habilitar o Drive:
+Sem credenciais o app **sobe normalmente**, mas conectar ao Drive retorna um erro de
+credencial não configurada. Para habilitar o Drive no desktop:
 
 1. Crie um projeto no [Google Cloud Console](https://console.cloud.google.com/), ative a
    **Google Drive API**, configure a OAuth consent screen (tipo External, sua conta como
-   test user) e crie uma credencial **OAuth Client ID** do tipo **Desktop app**.
+   test user) e crie uma credencial **OAuth Client ID** do tipo **Aplicativo para
+   computador** (Desktop app). Não há URI de redirect a registrar: o login usa loopback em
+   `127.0.0.1`.
 2. Copie `.env.example` → `.env` na raiz e preencha:
 
    ```
    SLOT2SYNC_GOOGLE_CLIENT_ID=seu-client-id
-   SLOT2SYNC_GOOGLE_CLIENT_SECRET=seu-secret   # só no fluxo de dev local sem Worker
+   SLOT2SYNC_GOOGLE_CLIENT_SECRET=seu-secret
    ```
+
+   O secret é necessário: o token endpoint do Google recusa a troca do code sem ele. Num app
+   instalado ele não é confidencial. Comentários no `.env` ficam sempre em linha própria (um
+   `# nota` na mesma linha entra no valor).
 
 O `src-tauri/build.rs` injeta essas variáveis em build-time (variáveis do shell têm
 precedência sobre o `.env`). O escopo OAuth é `drive.file`: o app só enxerga o que ele
-mesmo cria.
+mesmo cria. Para o login do Google no Android, que usa outro client e outra variável, veja
+[Rodar o app Android localmente](../guias/setup-tooling-pendente.md#rodar-o-app-android-localmente-com-o-login-do-google).
 
 Não é preciso configurar nada para testar a **pasta local/de rede**: ela não usa OAuth. Já
 Dropbox (`SLOT2SYNC_DROPBOX_CLIENT_ID`) e OneDrive (`SLOT2SYNC_ONEDRIVE_CLIENT_ID`) têm o
-backend pronto, mas os botões ficam desativados na UI até essas variáveis existirem em
-produção, ver [Provedores de storage](../explicacao/provedores-de-storage.md).
+backend pronto, mas os botões ficam desativados na UI, ver
+[Provedores de storage](../explicacao/provedores-de-storage.md).
 
-> Passo a passo completo do fluxo PKCE, armazenamento de tokens e o proxy Cloudflare Worker
-> usado em produção: [Autenticação](../explicacao/autenticacao.md).
+> Fluxo PKCE, clients por plataforma e armazenamento de segredos:
+> [Autenticação](../explicacao/autenticacao.md).
 
 ---
 
@@ -174,7 +181,7 @@ src-tauri/src/        # Backend Rust: TODA a lógica de negócio
 ├── commands.rs       # Boundary #[tauri::command]: toda ela vive aqui
 ├── state.rs          # AppState (auth, db, engine, last_sync)
 ├── constants.rs      # Pastas do Drive, chaves keyring, triggers (sem magic strings)
-├── secrets.rs        # Trait SecretStore: KeyringStore (desktop) / SqliteSecretStore (mobile)
+├── secrets.rs        # Trait SecretStore: KeyringStore (desktop) / SqliteSecretStore cifrado (mobile)
 ├── platform/         # Código exclusivo por plataforma (tray, watcher, autostart vs. init mobile)
 ├── auth/             # OAuth2 + PKCE parametrizado por provedor, refresh automático de token
 ├── remote/            # Trait RemoteProvider + tipos genéricos (todo provedor implementa isto)
@@ -188,7 +195,6 @@ src/                  # Frontend React: UI "burra", só invoke/emit
 ├── hooks/            # Auth, descoberta, sync, conflitos, settings
 ├── lib/ipc.ts        # Único lugar que chama invoke()
 └── types/ipc.ts      # Espelho TS das structs Rust + nomes de eventos
-worker/               # Cloudflare Worker: proxy do token endpoint OAuth
 ```
 
 > **Separação desktop / mobile**: código exclusivo do desktop é guardado com `#[cfg(desktop)]`
