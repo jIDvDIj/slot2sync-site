@@ -45,9 +45,9 @@ pub async fn set_autostart(app: AppHandle, enabled: bool) -> AppResult<()> {
 }
 ```
 
-Quando um comando **só** existe numa plataforma (ex.: `pick_emulator_folder` no mobile,
-`open_backup_folder` no desktop), registre-o no `invoke_handler` com `#[cfg(...)]` e faça o
-frontend chamá-lo só quando `HealthStatus.isMobile` indicar a plataforma certa.
+Quando um comando **só** existe numa plataforma (ex.: `open_backup_folder` no desktop),
+registre-o no `invoke_handler` com `#[cfg(...)]` e faça o frontend chamá-lo só quando
+`HealthStatus.isMobile` indicar a plataforma certa (o hook `usePlatform` expõe esse valor).
 
 ## Onde mora o código de plataforma
 
@@ -60,7 +60,9 @@ frontend chamá-lo só quando `HealthStatus.isMobile` indicar a plataforma certa
 - **`platform/mobile.rs`**: `setup` mobile (webview único já exibido pelo sistema).
 - **`sync/mobile_storage.rs`**: implementação `LocalStorage` sobre o plugin SAF (só-mobile).
 - **`secrets.rs`**: `KeyringStore` (desktop) e `SqliteSecretStore` (mobile), atrás do trait
-  `SecretStore`, escolhido no `setup` por `cfg`.
+  `SecretStore`, escolhido no `setup` por `cfg`. No mobile, `SqliteSecretStore` cifra cada
+  valor pelo trait `SecretCipher`, implementado em `secret_cipher.rs` sobre um plugin nativo
+  (`SecretCipherPlugin.kt`) que usa uma chave do Android Keystore.
 
 O `lib.rs` faz a montagem por plataforma no `setup`: escolhe `DesktopStorage`/`MobileStorage`
 e `KeyringStore`/`SqliteSecretStore`, registra plugins só-desktop/só-mobile e liga os
@@ -144,12 +146,12 @@ export async function meuComandoDesktop(): Promise<void> {
 }
 ```
 
-> No frontend, garanta que o botão/hook que chama esse comando só apareça em builds
-> desktop. Por ora o frontend tem um único build; quando o build mobile existir, use
-> a detecção de plataforma do Tauri:
+> No frontend, garanta que o botão/hook que chama esse comando só apareça no desktop. O
+> frontend é o mesmo nas duas plataformas e decide pelo `isMobile` do hook `usePlatform`,
+> que vem do `health_check`:
 > ```ts
-> import { platform } from '@tauri-apps/plugin-os';
-> if ((await platform()) !== 'android' && (await platform()) !== 'ios') { ... }
+> const { isMobile } = usePlatform();
+> if (!isMobile) { /* mostra a ação desktop */ }
 > ```
 
 ---
@@ -240,7 +242,8 @@ fn minha_init_mobile() {
 ## 6. Dependência só de uma plataforma
 
 `cfg(desktop)`/`cfg(mobile)` **não** existem para o Cargo na resolução de dependências:
-use predicados padrão do Rust (`target_os`) em `src-tauri/Cargo.toml`:
+use predicados padrão do Rust (`target_os`) em `src-tauri/Cargo.toml`. Trecho das seções
+existentes:
 
 ```toml
 # Desktop (não-Android/iOS): watcher, autostart, keyring do SO.
@@ -249,7 +252,7 @@ tauri-plugin-autostart = "2"
 sysinfo = "0.39"
 keyring = { version = "3", features = ["windows-native", "apple-native", "sync-secret-service"] }
 
-# Mobile: deep link (OAuth) + opener (browser no sandbox Android).
+# Mobile: deep link (redirect OAuth) + opener (browser no sandbox Android).
 [target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
 tauri-plugin-deep-link = "2"
 tauri-plugin-opener = "2"
@@ -292,5 +295,7 @@ pub async fn get_settings(app: AppHandle, state: State<'_, AppState>) -> AppResu
 4. É um comando novo? Garanta a mesma assinatura nas duas plataformas (no-op onde não
    se aplica) e espelhe em `src/types/ipc.ts` + `src/lib/ipc.ts`.
 5. Precisa de dependência nova? Coloque na seção `[target.*.dependencies]` correta.
-6. `cargo build` verde para Windows, Linux e mobile na CI (é o critério de aceite da
-   [Fase 0](../referencia/status-multiplataforma.md)).
+6. `cargo test`/`clippy` verdes no Windows e no Linux na CI. A checagem do target Android
+   (`android-check`) está desativada no CI, então compile para Android localmente
+   (`cargo ndk -t arm64-v8a --platform 24 check`, de dentro de `src-tauri`) quando mexer em
+   código `#[cfg(mobile)]`.
