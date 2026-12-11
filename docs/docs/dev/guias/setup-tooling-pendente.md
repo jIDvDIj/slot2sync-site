@@ -87,9 +87,9 @@ reativar:
 2. Remover o `if: false` do job `android` (`release.yml`) e do `android-check` (`ci.yml`).
 3. Devolver `android-check` à lista `needs` do job `ci-passed` no `ci.yml`.
 
-O job `android` monta o scheme do Google a partir do secret e o passa ao build pelo
-`TAURI_CONFIG`, no passo "Register the Google scheme in the deep-link config". Nada disso fica no
-repositório.
+O job `android` monta o scheme do Google a partir do secret, grava a config num arquivo e o
+passa ao build com `--config`, no passo "Register the Google scheme in the deep-link config".
+Nada disso fica no repositório.
 
 ## Rodar o app Android localmente com o login do Google
 
@@ -110,8 +110,10 @@ e schemes diferentes. Nos dois, o esquema de URI personalizado precisa estar hab
 configurações avançadas do client no Google Cloud Console; em clients novos ele vem
 desligado.
 
-Para rodar localmente, monte o `TAURI_CONFIG` a partir do `.env` antes do
-`tauri android dev`, na raiz do repositório. No **PowerShell**:
+Para rodar localmente, gere um arquivo de config a partir do `.env` e passe-o ao
+`tauri android dev` com `--config`, na raiz do repositório. O CLI do Android não lê a
+variável de ambiente `TAURI_CONFIG`, então o arquivo é o caminho que funciona. No
+**PowerShell**:
 
 ```powershell
 $id = (Select-String -Path .env -Pattern '^SLOT2SYNC_GOOGLE_MOBILE_CLIENT_ID=(.*)$').Matches[0].Groups[1].Value.Trim().Trim([char[]]'"''')
@@ -119,8 +121,9 @@ $prefix = $id -replace '\.apps\.googleusercontent\.com$', ''
 $conf = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
 $google = @{ scheme = @("com.googleusercontent.apps.$prefix"); pathPrefix = @('/oauth2redirect') }
 $mobile = @($conf.plugins.'deep-link'.mobile) + $google
-$env:TAURI_CONFIG = ConvertTo-Json -Depth 10 -Compress @{ plugins = @{ 'deep-link' = @{ mobile = $mobile } } }
-npm run tauri android dev
+$deepLink = "$env:TEMP\slot2sync-deep-link.json"
+ConvertTo-Json -Depth 10 -Compress @{ plugins = @{ 'deep-link' = @{ mobile = $mobile } } } | Set-Content -Encoding ascii $deepLink
+npm run tauri android dev -- --config $deepLink
 ```
 
 No **bash**:
@@ -128,21 +131,23 @@ No **bash**:
 ```bash
 prefix=$(sed -n 's/^SLOT2SYNC_GOOGLE_MOBILE_CLIENT_ID=//p' .env | tr -d "\"' \r")
 prefix=${prefix%.apps.googleusercontent.com}
-export TAURI_CONFIG=$(PREFIX="$prefix" node -p '
+deep_link="${TMPDIR:-/tmp}/slot2sync-deep-link.json"
+PREFIX="$prefix" node -p '
   const mobile = require("./src-tauri/tauri.conf.json").plugins["deep-link"].mobile;
   mobile.push({ scheme: ["com.googleusercontent.apps." + process.env.PREFIX], pathPrefix: ["/oauth2redirect"] });
-  JSON.stringify({ plugins: { "deep-link": { mobile } } })')
-npm run tauri android dev
+  JSON.stringify({ plugins: { "deep-link": { mobile } } })' > "$deep_link"
+npm run tauri android dev -- --config "$deep_link"
 ```
 
-Os comandos partem da lista de `tauri.conf.json` porque o `TAURI_CONFIG` é aplicado como
-JSON merge patch, que troca o array inteiro: sem isso, o scheme do OneDrive sumiria. O
-`$env:TAURI_CONFIG` e o `export` valem só para aquela sessão do terminal.
+Os comandos partem da lista de `tauri.conf.json` porque a config passada em `--config` é
+aplicada como JSON merge patch, que troca o array inteiro: sem isso, o scheme do OneDrive
+sumiria. No PowerShell, o arquivo é gravado em ASCII porque o PowerShell 5.1 estraga as
+aspas de um JSON passado direto como argumento.
 
-Se o `TAURI_CONFIG` faltar ou trouxer o scheme de outro client, o `build.rs` interrompe o
-build do Android com uma mensagem que cita o scheme esperado. Um APK gerado sem essa
-checagem (um build anterior a ela, ou feito fora do CLI do Tauri) mostra o sintoma: o login
-abre no navegador, a conta é escolhida e o navegador não volta ao app.
+Se o `--config` faltar ou trouxer o scheme de outro client, o `build.rs` interrompe o build
+do Android com uma mensagem que cita o scheme esperado. Um APK gerado sem essa checagem (um
+build anterior a ela, ou feito fora do CLI do Tauri) mostra o sintoma: o login abre no
+navegador, a conta é escolhida e o navegador não volta ao app.
 
 ## Revisar periodicamente os ignores do cargo-audit
 
