@@ -91,8 +91,9 @@ No **PowerShell** (Windows nativo):
 npm run tauri dev      # compila o Rust na 1ª vez e abre a janela "Slot2Sync"
 ```
 
-A janela deve exibir o status do backend pronto, confirmando a boundary `invoke` → Rust
-funcionando de ponta a ponta.
+Na primeira execução a janela abre na tela de escolha do provedor de armazenamento, com o
+campo de nome do dispositivo. A pasta local/de rede funciona sem credencial nenhuma e serve
+para confirmar a boundary `invoke` → Rust de ponta a ponta.
 
 ---
 
@@ -103,7 +104,8 @@ npm run tauri build    # gera o instalador/binário de produção
 ```
 
 Logs de operação ficam no diretório de logs do app
-(`%LOCALAPPDATA%\com.slot2sync.app\logs` no Windows), com rotação diária.
+(`%LOCALAPPDATA%\com.slot2sync.app\logs` no Windows), com rotação diária
+(`slot2sync.log.AAAA-MM-DD`).
 
 ---
 
@@ -128,16 +130,27 @@ sh scripts/check-licenses.sh                          # licenças das deps (carg
 ```
 
 - **CI** (`.github/workflows/ci.yml`): em cada PR roda, em jobs paralelos:
-  `lint`/`format:check`/`i18n:check`/`build` do frontend; testes Rust em **Windows e
-  Linux**; `clippy` (warnings bloqueantes); `cargo audit` (RustSec); licenças
-  (`cargo-deny`); cobertura (`cargo-tarpaulin` → Codecov). O job
-  **`ci-passed`** agrega tudo: é o único required check da proteção de branch. O check
-  Android (`cargo check` do target mobile) está temporariamente desativado, veja
-  [Setup de tooling pendente](../guias/setup-tooling-pendente.md).
-- **Release** (`.github/workflows/release.yml`): push na `main` calcula a versão pelos
-  Conventional Commits, cria a tag `app-v*`, monta as release notes
-  (`relnotes/vX.Y.md` + API do GitHub) e builda/publica para macOS/Linux/Windows,
-  validando antes os secrets de credenciais.
+  `lint`/`format:check`/`i18n:check`/`build` do frontend, mais uma guarda que recusa o
+  `AndroidManifest.xml` com um scheme de OAuth do Google (sobra de um `tauri android dev`
+  local, ver [Setup de tooling pendente](../guias/setup-tooling-pendente.md#rodar-o-app-android-localmente-com-o-login-do-google));
+  testes Rust em **Windows e Linux**; `clippy` (warnings bloqueantes); `cargo audit`
+  (RustSec); varredura de segredos no diff (`gitleaks`); licenças (`cargo-deny`); cobertura
+  (`cargo-tarpaulin` → Codecov). O job **`ci-passed`** agrega tudo: é o único required check
+  da proteção de branch. O check Android (`cargo check` do target mobile) está desativado.
+- **Branches**: o trabalho sai de `develop` e volta por PR para ela; a `main` só aceita PR
+  vindo da `develop` (workflow `branch-guard.yml`). O repositório apaga a branch de origem
+  ao fazer merge de um PR, e isso inclui a `develop` quando ela é mergeada na `main`: depois
+  desse merge, a `develop` precisa ser recriada a partir da `main`.
+- **Release** (`.github/workflows/release.yml`): todo push na `main` calcula a próxima
+  versão pelos Conventional Commits (`fix` → patch, `feat` → minor), cria a tag
+  `app-vX.Y.Z`, monta as release notes (`relnotes/vX.Y.md`, quando existe, mais as notas
+  geradas pela API do GitHub) e builda e publica para macOS (Apple Silicon e Intel), Linux
+  e Windows, validando antes os secrets de credenciais do Google. Um bump de major só sai
+  quando o milestone `vN.0` correspondente estiver concluído; antes disso, vira minor. Os
+  instaladores recebem atestação de proveniência SLSA, e os artefatos de atualização
+  automática são gerados quando existe a chave de assinatura do updater. Os jobs Android
+  existem mas estão desativados (`if: false`): o release publica só os builds desktop, com
+  as credenciais do Google. Dropbox e OneDrive não entram no build de release.
 
 ---
 

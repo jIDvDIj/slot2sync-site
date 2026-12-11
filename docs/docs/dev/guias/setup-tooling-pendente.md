@@ -67,6 +67,11 @@ Para ele valer como porteiro:
    - `codecov/patch`: cobertura do código novo ≥ 80% (política em `codecov.yml`).
 
 Os checks só aparecem na lista de seleção depois da **primeira execução** de cada um.
+
+A opção do repositório que apaga a branch de origem no merge (**Settings → General →
+Automatically delete head branches**) está ligada. Como a `main` só recebe PR vindo da
+`develop`, cada promoção apaga a `develop` no GitHub, e ela precisa ser recriada a partir da
+`main` em seguida (ou a opção desligada).
 Abra o PR primeiro, configure depois. A partir daí, adicionar/remover jobs do CI exige
 atualizar apenas o `needs` do `ci-passed`, sem mexer no GitHub.
 

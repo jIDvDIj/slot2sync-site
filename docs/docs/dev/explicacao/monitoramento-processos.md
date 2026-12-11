@@ -90,7 +90,8 @@ Com o Drive conectado e um emulador cadastrado:
 1. Abra o emulador → o log mostra a transição detectada e dispara um sync Drive → Local;
 2. Jogue, salve e feche o emulador → após alguns segundos, um sync Local → Drive sobe os
    saves da sessão;
-3. Acompanhe em `%LOCALAPPDATA%\com.slot2sync.app\logs\slot2sync.log`.
+3. Acompanhe em `%LOCALAPPDATA%\com.slot2sync.app\logs\slot2sync.log.AAAA-MM-DD` (um
+   arquivo por dia), ou pela janela de log em Configurações → Armazenamento → Diagnóstico.
 
 > O caminho real do `sysinfo` não é exercitável no WSL (sem GUI nem emuladores), mas toda
 > a lógica de decisão, a parte sujeita a bug, está coberta por testes automatizados.
