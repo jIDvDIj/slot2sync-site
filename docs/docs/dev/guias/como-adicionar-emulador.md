@@ -63,11 +63,11 @@ reconhece o novo perfil:
 
 ```rust
 #[test]
-fn detecta_superemu_em_pasta_de_dados() {
+fn detects_superemu_in_data_folder() {
     let tmp = tempfile::tempdir().unwrap();
     mkdirs(tmp.path(), &["SuperEmu/saves", "SuperEmu/states"]);
 
-    let profile = detect_emulator(tmp.path()).expect("deveria detectar SuperEmu");
+    let profile = detect_emulator(tmp.path()).expect("SuperEmu should be detected");
 
     assert_eq!(profile.name, "SuperEmu");
     assert_eq!(
@@ -77,7 +77,9 @@ fn detecta_superemu_em_pasta_de_dados() {
 }
 ```
 
-Rode `cargo test --manifest-path src-tauri/Cargo.toml detecta_superemu` (com
+Código novo, incluindo nomes de teste e mensagens, é escrito em inglês, mesmo que os testes
+vizinhos ainda estejam em português. Rode
+`cargo test --manifest-path src-tauri/Cargo.toml detects_superemu` (com
 `CARGO_TARGET_DIR` configurado, veja o Onboarding) para confirmar.
 
 ## 4. Habilite a descoberta automática (opcional)
@@ -92,9 +94,10 @@ instalador, não assuma que bate com o nome do processo.
 
 1. Aponte manualmente a pasta raiz do emulador instalado na UI do Slot2Sync e confirme que
    ele é reconhecido (`add_emulator`/`detect_emulator`).
-2. Rode um sync manual e confirme no Google Drive que a estrutura
-   `Slot2Sync/SuperEmu/{saves,savestates,config}` foi criada e os arquivos certos foram
-   enviados.
+2. Rode um sync manual e confirme no provedor (no Google Drive, ou numa pasta local, que
+   dispensa credenciais) que a estrutura `Slot2Sync/SuperEmu/{saves,savestates}` foi criada
+   e os arquivos certos foram enviados. A categoria `config` está desativada no backend, então
+   a pasta de config do perfil não é sincronizada.
 3. Abra e feche o emulador com o Slot2Sync rodando e confirme que os gatilhos automáticos
    (`emulator-start`/`emulator-stop`) disparam. O nome em `process_names` precisa bater
    exatamente com o processo do SO (case-insensitive, mas sem sufixos/prefixos extras).

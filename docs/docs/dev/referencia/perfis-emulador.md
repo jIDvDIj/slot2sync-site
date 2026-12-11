@@ -17,7 +17,7 @@ pub struct EmulatorProfile {
 ```
 
 `exclude_patterns` vem com um default por emulador definido no catálogo, mas o usuário
-pode editá-lo por emulador nas configurações (comando `set_exclude_patterns`).
+pode editá-lo na página do emulador (comando `set_exclude_patterns`).
 
 ## Catálogo declarativo (`profiles.toml`)
 
@@ -29,7 +29,7 @@ via `include_str!` e parseada uma vez (`OnceLock`). Campos:
 | --- | --- |
 | `name` | Nome canônico, usado como pasta no provedor remoto ativo. |
 | `process_names` | Nomes de processo do SO, para o process watcher. |
-| `base_candidates` | Candidatos a "base" relativos à raiz: o primeiro que existir é usado. Vazio = a própria raiz. |
+| `base_candidates` | Candidatos a "base" relativos à raiz: o primeiro que existir é usado. Vazio = a própria raiz. Se nenhum existir, a detecção tenta a própria pasta escolhida como base, desde que o perfil tenha `markers` ou `required` para confirmar. |
 | `required` | Pastas que TODAS precisam existir sob a base (E lógico). |
 | `markers` | Pastas das quais AO MENOS UMA precisa existir sob a base (OU lógico). |
 | `saves` / `states` / `config` | Pastas a sincronizar, relativas à base. |
@@ -41,7 +41,7 @@ Hoje o catálogo tem quatro entradas:
 
 | Emulador | Base | Saves | Savestates | Config |
 | --- | --- | --- | --- | --- |
-| PPSSPP | `PSP` ou `memstick/PSP` (o que existir primeiro) | `SAVEDATA` | `PPSSPP_STATE` | `SYSTEM` |
+| PPSSPP | `PSP` ou `memstick/PSP` (o que existir primeiro), ou a própria pasta escolhida quando ela já é a `PSP` | `SAVEDATA` | `PPSSPP_STATE` | `SYSTEM` |
 | PCSX2 | a própria raiz (exige `inis` e mais um marcador entre `memcards`/`sstates`/`bios`) | `memcards` | `sstates` | `inis` |
 | RetroArch | a própria raiz (exige `saves` ou `states`) | `saves` | `states` | (nenhuma) |
 | DuckStation | a própria raiz (exige `memcards` ou `savestates`) | `memcards` | `savestates` | (nenhuma) |
@@ -52,10 +52,19 @@ DuckStation não têm pasta de config sincronizável no catálogo, só saves e s
 É exatamente esse tipo de diferença que motivou os campos
 `base_candidates`/`required`/`markers` serem independentes em vez de uma regra única.
 
+A coluna Config descreve o catálogo; a categoria `config` está desativada no backend (ver
+[Configurações](../explicacao/configuracoes.md#o-que-saiu-daqui-categorias-de-sync-e-padroes-de-exclusao)),
+então só saves e savestates sincronizam hoje.
+
+O recuo para a própria pasta escolhida existe por causa do Android: o seletor de pastas do
+sistema não concede a raiz do armazenamento, então a pessoa escolhe a pasta do emulador em si
+(por exemplo, `PSP`).
+
 ## Três caminhos para registrar um emulador
 
-1. **Detecção automática numa pasta** (`detect_emulator`): o usuário aponta uma pasta
-   raiz; o backend testa cada spec do catálogo contra ela. `None` = nenhum casou.
+1. **Detecção automática numa pasta** (`detect_emulator` no desktop; `detect_emulator_mobile`
+   numa árvore SAF no Android): o usuário aponta uma pasta raiz; o backend testa cada spec do
+   catálogo contra ela. `None` = nenhum casou.
 2. **Descoberta automática de instalações** (`discover_emulators`): varre os
    `data_dirs` do SO atual e, no Windows, o registro, para sugerir emuladores já
    instalados sem o usuário precisar apontar nada. Não persiste nada por si só; a UI
