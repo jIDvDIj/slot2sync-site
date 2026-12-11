@@ -83,7 +83,7 @@ Todos os ajustes numéricos desta página têm efeito imediato, sem precisar rei
 Categorias de sync (**saves**/**savestates**, habilitáveis independentemente) e os padrões de
 exclusão glob (ex.: `*.tmp`, `cache/**`) não ficam mais nas Configurações globais: são
 específicos de cada emulador e hoje vivem na própria página do emulador
-(`SyncOptionsSection.tsx`), junto com conflitos, pendências e jogos sincronizados. A categoria
+(`SyncOptionsSection.tsx`), junto com o aviso de conflitos, pendências e jogos sincronizados. A categoria
 **config** existe no schema (`SyncCategories`) mas está permanentemente desativada no backend
 (`get_categories`/`set_categories` sempre forçam `false`) e não aparece na UI: resolução de tela
 e mapeamento de controle costumavam ser tratados como opcionais por serem específicos da

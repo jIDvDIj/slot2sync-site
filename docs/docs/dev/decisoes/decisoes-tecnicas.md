@@ -122,8 +122,8 @@ sync** registrado no manifest. Nunca deleta.
   re-sync eterno.
 - Uploads gravam o mtime local em `modifiedTime`; downloads aplicam o `modifiedTime` do
   Drive no arquivo local. Os dois lados convergem para o mesmo timestamp.
-- Nunca deleta: o pior caso é um save antigo sobrescrito no lado perdedor, e o histórico
-  de revisões do Drive ainda permite resgate manual.
+- Nunca deleta: quando os dois lados mudam, o usuário escolhe, e a versão preterida, local
+  ou remota, fica guardada como backup local antes de ser substituída.
 
 Alternativa (hash de conteúdo puro, sem mtime) rejeitada como critério primário por custo
 de I/O: hash entrou depois como pré-filtro complementar (ver decisão abaixo), não como

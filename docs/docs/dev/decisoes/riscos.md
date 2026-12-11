@@ -22,8 +22,8 @@ Riscos identificados na arquitetura do Slot2Sync e como cada um é tratado. A co
 `mtime` local e `modifiedTime` do Drive vêm de relógios diferentes; entre duas máquinas o
 problema dobra. Tudo é comparado em UTC (epoch ms), com tolerância de ±2s. O par
 `(local, drive)` do último sync, gravado no manifest, permite reconhecer "nada mudou" mesmo
-com skew maior que a tolerância. Como o sync nunca deleta, o pior caso é sobrescrita de um
-save antigo no lado perdedor, recuperável pelo histórico de revisões do Drive.
+com skew maior que a tolerância. Quando os dois lados mudam, a decisão é do usuário, e a
+versão substituída, local ou remota, fica guardada como backup local.
 
 ### 2. Rate limits das APIs de provedor remoto
 `remote::http::send_with_retry` (transporte compartilhado por Drive/Dropbox/OneDrive) aplica
@@ -51,7 +51,7 @@ análise: ver [Geração automática da boundary IPC](./geracao-automatica-ipc.m
 ### 6. Keyring no Linux
 `keyring` depende do Secret Service (GNOME Keyring/KWallet), ausente em setups minimalistas.
 A camada `SecretStore` isola o keyring, permitindo fallback futuro sem alterar o resto.
-O `device_id` (BUG-004) também mora no keyring e degrada para `None` quando indisponível, sem
+O `device_id` também mora no keyring e degrada para `None` quando indisponível, sem
 abortar o sync.
 
 ### 7. Uploads grandes
