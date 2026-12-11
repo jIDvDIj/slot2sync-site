@@ -9,9 +9,10 @@ O app vive na bandeja:
 
 - **Fechar a janela** apenas a esconde (`prevent_close` + `hide`). O app continua
   rodando: watcher e syncs automáticos seguem ativos.
-- O **menu da tray** oferece: **Abrir** (mostra e foca a janela, também no clique
-  esquerdo do ícone), **Sincronizar agora** (sync bidirecional manual em background) e
-  **Sair** (roda o sync de despedida e então encerra o processo).
+- O **menu da tray** oferece: **Open** (mostra e foca a janela, também no clique
+  esquerdo do ícone), **Sync now** (sync bidirecional manual em background) e
+  **Quit** (roda o sync de despedida e então encerra o processo). O menu é nativo e fica
+  sempre em inglês (ver [Internacionalização](./internacionalizacao.md)).
 
 Todas as operações de janela/tray são feitas no Rust, então não exigem permissões novas
 nas capabilities do Tauri: o sistema de permissões só controla o que o frontend (JS)
@@ -19,12 +20,12 @@ invoca.
 
 Ver [Decisões técnicas](../decisoes/decisoes-tecnicas.md#app-vive-na-tray-fechar-a-janela-sair).
 
-## Por que o sync de despedida fica no "Sair", não no `ExitRequested`
+## Por que o sync de despedida fica no "Quit", não no `ExitRequested`
 
-O sync de despedida roda no handler do menu **"Sair"** (uma saída intencional e
+O sync de despedida roda no handler do menu **"Quit"** (uma saída intencional e
 controlável) e não no evento `ExitRequested` do runtime, que exigiria prevenir a saída
 e re-disparar o `exit` depois do sync assíncrono terminar. Como fechar a janela apenas
-esconde, o único caminho de saída real do app passa pelo "Sair", então o sync de
+esconde, o único caminho de saída real do app passa pelo "Quit", então o sync de
 despedida sempre roda quando o usuário efetivamente encerra o Slot2Sync.
 
 ## Último sync compartilhado
@@ -100,7 +101,7 @@ e evento `emulator:status`.
    sync direcionado;
 5. Abra a página do emulador → ajuste as categorias de sync; com um conflito pendente,
    "Resolver conflitos" leva à página Conflitos, onde as escolhas são aplicadas em lote;
-6. Menu da tray → Sair → roda o sync de despedida e encerra.
+6. Menu da tray → Quit → roda o sync de despedida e encerra.
 
 > **Notificações em dev**: no Windows, notificações nativas podem não aparecer até o app
 > estar instalado (registro do AppUserModelID no WebView2): é limitação do SO, não do

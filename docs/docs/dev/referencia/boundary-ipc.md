@@ -149,7 +149,7 @@ ponta quando há credenciais embutidas, mas ficam com o botão desativado na UI.
 | `sync:state-changed` | `SyncStateChangedEvent` | Transição do `SyncState` do motor. `Conflict`/`Error` são momentâneos: o `sync_all` segue para os demais emuladores e volta a `idle` só ao fim da leva. |
 | `auth:status` | `AuthStatus` | Após `connect_google_drive`/`connect_dropbox`/`connect_onedrive`/`disconnect_provider`. |
 | `emulator:status` | `EmulatorStatusEvent` | Emulador monitorado abriu ou fechou (process watcher). |
-| `sync:cancelled` | `SyncSummary` | Sync interrompido pelo desligamento do app (menu "Sair"): as operações que faltavam não foram executadas. |
+| `sync:cancelled` | `SyncSummary` | Sync interrompido pelo desligamento do app (menu "Quit" da tray): as operações que faltavam não foram executadas. |
 | `log:entry` | `LogEntry` | Linha de log em tempo real, só publicada enquanto a janela de diagnóstico está aberta (`set_log_streaming`). |
 | `update:available` | `UpdateInfo` | Versão nova encontrada por `check_for_updates`. |
 | `app:panic` | `AppPanicPayload` | Panic capturado pelo hook global; o app segue vivo, mas a UI avisa que algo falhou de forma inesperada. |

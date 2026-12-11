@@ -317,10 +317,12 @@ biblioteca de sistema: melhor para distribuição, não só para o dev no WSL.
 
 ## Retry centralizado no transporte
 
-**Contexto**: a regra exige retry exponencial (máx 3) em cada chamada ao Drive.
+**Contexto**: toda chamada a um provedor remoto precisa de retry exponencial (no máximo 3
+tentativas).
 
-**Escolha**: um único `send_with_retry` em `drive/client.rs` por onde passa toda chamada;
-a closure `build` reconstrói o request a cada tentativa.
+**Escolha**: um único `send_with_retry` em `remote/http.rs`, compartilhado por Drive, Dropbox
+e OneDrive, por onde passa toda chamada; a closure `build` reconstrói o request a cada
+tentativa.
 
 **Justificativa**: evita espalhar lógica de retry por dezenas de chamadas. Trata 401
 (renova token), 429/403-rate-limit/5xx e falha de rede de forma uniforme. Backoff
@@ -335,11 +337,11 @@ a closure `build` reconstrói o request a cada tentativa.
 
 **Escolha**: fechar a janela (`WindowEvent::CloseRequested`) apenas a esconde
 (`prevent_close` + `hide`); o app continua na bandeja. O sync de despedida
-(`TRIGGER_SHUTDOWN`) roda no handler do menu **"Sair"**, imediatamente antes de
+(`TRIGGER_SHUTDOWN`) roda no handler do menu **"Quit"**, imediatamente antes de
 `app.exit(0)`.
 
 **Justificativa**: como fechar a janela só minimiza para a tray, o único caminho de saída
-real passa pelo "Sair", então o sync de despedida sempre executa. Coloquei o sync nesse
+real passa pelo "Quit", então o sync de despedida sempre executa. O sync fica nesse
 handler em vez do `RunEvent::ExitRequested` (a ideia inicial) porque é uma saída
 intencional e controlável: evita a dança de `prevent_exit` + re-disparar o exit depois do
 sync async. Todas as operações de tray/janela são feitas no Rust, então não exigem
