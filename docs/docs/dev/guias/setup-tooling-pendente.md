@@ -81,9 +81,68 @@ Os secrets de assinatura do Android ainda não existem no GitHub: os jobs `andro
 reativar:
 
 1. Criar os secrets no GitHub (**Settings → Secrets and variables → Actions**):
-   `ANDROID_KEYSTORE_BASE64`, `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_PASSWORD`.
+   `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEY_ALIAS` (`slot2sync`), `ANDROID_KEYSTORE_PASSWORD`
+   e `SLOT2SYNC_GOOGLE_MOBILE_CLIENT_ID` (o client Android de release, ver a seção abaixo).
+   A keystore é PKCS12, então a mesma senha vale para a keystore e para a chave.
 2. Remover o `if: false` do job `android` (`release.yml`) e do `android-check` (`ci.yml`).
 3. Devolver `android-check` à lista `needs` do job `ci-passed` no `ci.yml`.
+
+O job `android` monta o scheme do Google a partir do secret e o passa ao build pelo
+`TAURI_CONFIG`, no passo "Register the Google scheme in the deep-link config". Nada disso fica no
+repositório.
+
+## Rodar o app Android localmente com o login do Google
+
+No Android, o login do Google volta ao app por um scheme derivado do client ID:
+`1234-abc.apps.googleusercontent.com` vira `com.googleusercontent.apps.1234-abc`. O prefixo
+é a parte do client ID antes de `.apps.googleusercontent.com`, a mesma que está em
+`SLOT2SYNC_GOOGLE_MOBILE_CLIENT_ID` no `.env`.
+
+Esse scheme não fica no `tauri.conf.json`, porque cada build usa um client diferente:
+
+- **debug**: client Android cadastrado com o SHA-1 da keystore de debug, usado no emulador
+  e no `tauri android dev`. Vem do `.env` local.
+- **release**: client Android cadastrado com o SHA-1 da keystore de release, usado no APK
+  publicado. Vem do secret `SLOT2SYNC_GOOGLE_MOBILE_CLIENT_ID` do GitHub.
+
+O Google amarra cada client Android a um SHA-1 de assinatura, então os dois têm client IDs
+e schemes diferentes. Nos dois, o esquema de URI personalizado precisa estar habilitado nas
+configurações avançadas do client no Google Cloud Console; em clients novos ele vem
+desligado.
+
+Para rodar localmente, monte o `TAURI_CONFIG` a partir do `.env` antes do
+`tauri android dev`, na raiz do repositório. No **PowerShell**:
+
+```powershell
+$id = (Select-String -Path .env -Pattern '^SLOT2SYNC_GOOGLE_MOBILE_CLIENT_ID=(.*)$').Matches[0].Groups[1].Value.Trim().Trim([char[]]'"''')
+$prefix = $id -replace '\.apps\.googleusercontent\.com$', ''
+$conf = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+$google = @{ scheme = @("com.googleusercontent.apps.$prefix"); pathPrefix = @('/oauth2redirect') }
+$mobile = @($conf.plugins.'deep-link'.mobile) + $google
+$env:TAURI_CONFIG = ConvertTo-Json -Depth 10 -Compress @{ plugins = @{ 'deep-link' = @{ mobile = $mobile } } }
+npm run tauri android dev
+```
+
+No **bash**:
+
+```bash
+prefix=$(sed -n 's/^SLOT2SYNC_GOOGLE_MOBILE_CLIENT_ID=//p' .env | tr -d "\"' \r")
+prefix=${prefix%.apps.googleusercontent.com}
+export TAURI_CONFIG=$(PREFIX="$prefix" node -p '
+  const mobile = require("./src-tauri/tauri.conf.json").plugins["deep-link"].mobile;
+  mobile.push({ scheme: ["com.googleusercontent.apps." + process.env.PREFIX], pathPrefix: ["/oauth2redirect"] });
+  JSON.stringify({ plugins: { "deep-link": { mobile } } })')
+npm run tauri android dev
+```
+
+Os comandos partem da lista de `tauri.conf.json` porque o `TAURI_CONFIG` é aplicado como
+JSON merge patch, que troca o array inteiro: sem isso, o scheme do OneDrive sumiria. O
+`$env:TAURI_CONFIG` e o `export` valem só para aquela sessão do terminal.
+
+Se o `TAURI_CONFIG` faltar ou trouxer o scheme de outro client, o `build.rs` interrompe o
+build do Android com uma mensagem que cita o scheme esperado. Um APK gerado sem essa
+checagem (um build anterior a ela, ou feito fora do CLI do Tauri) mostra o sintoma: o login
+abre no navegador, a conta é escolhida e o navegador não volta ao app.
 
 ## Revisar periodicamente os ignores do cargo-audit
 
