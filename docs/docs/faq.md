@@ -13,12 +13,13 @@ Nunca. A sincronização só adiciona e atualiza arquivos.
 
 Sim, no sentido de que ele precisa estar rodando (na bandeja do sistema) para detectar
 quando um emulador abre ou fecha e sincronizar automaticamente. Fechar a janela não
-encerra o app: só o item **Sair** da bandeja faz isso.
+encerra o app: só o item **Quit** do menu da bandeja faz isso.
 
 **O que acontece se eu editar o mesmo save em duas máquinas sem sincronizar entre uma
 sessão e outra?**
 
-Vira um conflito explícito, o Slot2Sync nunca escolhe sozinho qual versão manter. Veja
+Vira um conflito explícito: o Slot2Sync nunca escolhe sozinho qual versão manter, e a
+versão que você não escolher fica guardada como backup. Veja
 [Resolução de conflitos](resolucao-de-conflitos.md).
 
 **Funciona sem internet?**

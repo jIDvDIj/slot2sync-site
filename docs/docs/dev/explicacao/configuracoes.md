@@ -29,7 +29,9 @@ localmente e republicado no próximo sync, então não há motivo para exigir OA
 A aba Sincronização reúne três seções:
 
 - **Sincronização automática**: liga/desliga cada gatilho automático individualmente.
-- **Verificação periódica**: intervalo do scan em minutos (0 = desativado), oculta no mobile.
+- **Verificação periódica**: intervalo do scan em minutos, de 0 a 1440 (padrão 60; 0 =
+  desativado), oculta no mobile. O timer aplica jitter de ±25% e adia o scan enquanto algum
+  emulador estiver aberto.
 - **Banda**: limites de upload/download em KB/s (0 = ilimitado).
 
 | Gatilho | Direção | Padrão |
@@ -38,9 +40,10 @@ A aba Sincronização reúne três seções:
 | `emulator-start` | Download antes de o emulador abrir | ligado |
 | `emulator-stop` | Upload ao fechar o emulador | ligado |
 
-Só esses três têm toggle aqui. `manual`, o sync de despedida (`shutdown`) e o watcher de
-filesystem (`file-change`, ver [Monitoramento de processos](./monitoramento-processos.md)) não
-são desativáveis pelo usuário. O gate dos três configuráveis fica **na origem de cada gatilho**
+Só esses três têm toggle aqui. `manual`, o sync de despedida (`shutdown`), o watcher de
+filesystem (`file-change`, ver [Monitoramento de processos](./monitoramento-processos.md)) e
+os gatilhos mobile (`foreground`/`background`) não são desativáveis pelo usuário (lista
+completa em [Arquitetura](./arquitetura.md#os-gatilhos-de-sincronizacao)). O gate dos três configuráveis fica **na origem de cada gatilho**
 (no ponto de inicialização, no consumidor do watcher), nunca dentro do `SyncEngine`: assim o
 motor de sync continua "burro" e o botão "Sincronizar agora" nunca é afetado por essas
 configurações, mesmo com todos os automáticos desligados. Desligar um gatilho automático não
@@ -54,8 +57,8 @@ operação/ciclo, sem precisar reiniciar o app.
 
 | Nível | Notifica |
 | --- | --- |
-| `all` | Sync concluído (só se houve transferência), erros e emulador detectado |
-| `errors_only` | Apenas erros de sync |
+| `all` | Sync concluído (só se houve transferência), erros, conflitos e emulador aberto |
+| `errors_only` | Erros de sync e conflitos |
 | `none` | Nenhuma notificação |
 
 Padrão `all`. Como os gatilhos automáticos disparam com frequência, notificar todo "nada a
@@ -70,9 +73,9 @@ A aba Armazenamento reúne três seções:
 
 - **Armazenamento remoto**: mostra o provedor conectado e permite trocá-lo (ver
   [Provedores de storage](./provedores-de-storage.md#trocar-de-provedor)).
-- **Backups**: retenção de backups locais em dias (0 = manter para sempre; a limpeza roda no
-  próximo startup), máximo de versões arquivadas por arquivo no histórico pré-download (mínimo
-  1, ver [Referência: Boundary IPC](../referencia/boundary-ipc.md#backups-e-versionamento)) e
+- **Backups**: retenção de backups locais em dias (padrão 30, de 0 a 3650; 0 = manter para
+  sempre; a limpeza roda no próximo startup), máximo de versões arquivadas por arquivo no
+  histórico pré-download (padrão 5, de 1 a 50, ver [Referência: Boundary IPC](../referencia/boundary-ipc.md#backups-e-versionamento)) e
   acesso ao histórico de backups.
 - **Diagnóstico**: acesso ao log do app e exportação de um pacote de diagnóstico.
 
@@ -83,7 +86,7 @@ Todos os ajustes numéricos desta página têm efeito imediato, sem precisar rei
 Categorias de sync (**saves**/**savestates**, habilitáveis independentemente) e os padrões de
 exclusão glob (ex.: `*.tmp`, `cache/**`) não ficam mais nas Configurações globais: são
 específicos de cada emulador e hoje vivem na própria página do emulador
-(`SyncOptionsSection.tsx`), junto com conflitos, pendências e jogos sincronizados. A categoria
+(`SyncOptionsSection.tsx`), junto com o aviso de conflitos, pendências e jogos sincronizados. A categoria
 **config** existe no schema (`SyncCategories`) mas está permanentemente desativada no backend
 (`get_categories`/`set_categories` sempre forçam `false`) e não aparece na UI: resolução de tela
 e mapeamento de controle costumavam ser tratados como opcionais por serem específicos da

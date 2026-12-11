@@ -19,20 +19,25 @@ para identificar qual computador o alterou.
 
 ## 2. Aponte a pasta do seu emulador
 
-Clique em **Adicionar emulador** e selecione a pasta raiz do emulador instalado na sua
-máquina (ex.: a pasta de instalação do PPSSPP, PCSX2, RetroArch ou DuckStation). O
-Slot2Sync reconhece sozinho qual emulador é, a partir de arquivos e pastas
-característicos daquela instalação.
+Clique em **Adicionar emulador**. O Slot2Sync procura emuladores instalados neste
+computador e lista os que encontrar em **Encontrados neste computador**; basta clicar em
+**Adicionar** ao lado de um deles. Se o seu não aparecer (uma instalação portátil, por
+exemplo), use **Escolher pasta** e selecione a pasta raiz do emulador: o Slot2Sync reconhece
+qual emulador é a partir de arquivos e pastas característicos daquela instalação. Se ainda
+assim ele não for reconhecido, dá para cadastrá-lo informando o nome e as pastas de saves e
+savestates.
 
-## 3. Esqueça que ele existe
+## 3. Sincronização automática
 
 A partir daqui, o Slot2Sync fica rodando na bandeja do sistema (perto do relógio) e
-sincroniza sozinho, nos momentos certos:
+sincroniza sozinho:
 
 - ao abrir o Slot2Sync;
 - ao abrir um emulador configurado (baixa os saves mais recentes antes do jogo começar);
 - ao fechar um emulador configurado (envia o progresso novo);
-- ao sair do Slot2Sync pelo menu da bandeja.
+- quando um save muda no disco, com o emulador já fechado;
+- a cada hora, aproximadamente, numa verificação completa em segundo plano;
+- ao sair do Slot2Sync pelo item **Quit** do menu da bandeja.
 
 Veja todos os gatilhos e como ajustá-los em [Sincronização](sincronizacao.md).
 
@@ -40,4 +45,4 @@ Veja todos os gatilhos e como ajustá-los em [Sincronização](sincronizacao.md)
 
 Fechar a janela principal só a esconde. O Slot2Sync continua rodando na bandeja para
 poder sincronizar quando o emulador abrir ou fechar. Para sair de verdade, use o item
-**Sair** no menu da bandeja.
+**Quit** no menu da bandeja (o menu da bandeja fica sempre em inglês).

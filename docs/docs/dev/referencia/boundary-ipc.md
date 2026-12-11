@@ -1,8 +1,9 @@
 # Referência: Boundary IPC
 
 Catálogo dos comandos (`invoke`), eventos (`emit`) e tipos que cruzam a fronteira
-Rust ↔ TypeScript. Fonte de verdade do lado Rust: `src-tauri/src/commands.rs` e
-`src-tauri/src/events.rs`. Fonte de verdade do lado TS: `src/types/ipc.ts` (tipos) e
+Rust ↔ TypeScript. Fonte de verdade do lado Rust: `src-tauri/src/commands.rs` (comandos,
+registrados no `invoke_handler` de `lib.rs`) e `src-tauri/src/events/mod.rs` (nomes dos
+eventos; o barramento interno que os publica fica em `events/bus.rs`). Fonte de verdade do lado TS: `src/types/ipc.ts` (tipos) e
 `src/lib/ipc.ts` (wrappers de `invoke`). Sobre por que esse espelhamento é manual e
 quando isso deve mudar, veja [Geração automática da boundary IPC](../decisoes/geracao-automatica-ipc.md).
 
@@ -13,10 +14,11 @@ correspondente não deve ser chamado (não há stub, a ausência é intencional,
 contrário dos comandos "espelhados com stub" descritos em
 [Como adicionar suporte a uma plataforma](../guias/como-adicionar-plataforma.md)).
 Comandos marcados **mobile-only** têm uma variante desktop que sempre retorna erro
-(mantendo a boundary idêntica entre plataformas). `check_for_updates`/`install_update`
-seguem esse padrão de espelhado com stub: existem em ambas as plataformas, mas a
-variante mobile não faz nada (`check_for_updates`) ou sempre rejeita (`install_update`),
-já que a atualização automática não se aplica a lojas de app.
+(mantendo a boundary idêntica entre plataformas). `set_autostart`, `check_for_updates` e
+`install_update` seguem o mesmo padrão de espelhado com stub: existem em ambas as
+plataformas, mas a variante mobile não faz nada (`set_autostart`), sempre devolve `None`
+(`check_for_updates`) ou sempre rejeita (`install_update`), já que não há "subir com o
+sistema" no mobile e a atualização automática não se aplica a lojas de app.
 
 ### Diagnóstico
 
@@ -32,14 +34,14 @@ já que a atualização automática não se aplica a lojas de app.
 
 Ver [Provedores de storage](../explicacao/provedores-de-storage.md) para o que cada provedor
 suporta hoje: `connect_dropbox`/`connect_onedrive` existem na boundary e funcionam de ponta a
-ponta, mas ficam sem botão acessível na UI até terem credenciais de produção cadastradas.
+ponta quando há credenciais embutidas, mas ficam com o botão desativado na UI.
 
 | Comando | Retorno | Descrição |
 | --- | --- | --- |
-| `connect_google_drive` | `AuthStatus` | Abre o consentimento OAuth2 do Google e aguarda autorização. Desktop: loopback TCP. Mobile: deep link `slot2sync://oauth`. Emite `auth:status`. |
-| `connect_dropbox` | `AuthStatus` | Mesmo fluxo OAuth2+PKCE, para o Dropbox (sem proxy, client público). |
-| `connect_onedrive` | `AuthStatus` | Mesmo fluxo OAuth2+PKCE, para o OneDrive/Microsoft Graph (sem proxy, client público). |
-| `connect_local_folder` | `AuthStatus` | Valida que o caminho informado existe e é gravável (cria se preciso) e o adota como provedor ativo. Sem OAuth. |
+| `connect_google_drive` | `AuthStatus` | Abre o consentimento OAuth2 do Google e aguarda autorização. Desktop: loopback TCP em `127.0.0.1`. Mobile: deep link no scheme do client ID invertido (`com.googleusercontent.apps.<prefixo>:/oauth2redirect`). Emite `auth:status`. |
+| `connect_dropbox` | `AuthStatus` | Mesmo fluxo OAuth2+PKCE, para o Dropbox (client público). Mobile: deep link `db-<app key>://oauth2redirect` ou o redirect configurado. |
+| `connect_onedrive` | `AuthStatus` | Mesmo fluxo OAuth2+PKCE, para o OneDrive/Microsoft Graph (client público). Mobile: deep link `msauth://...` configurado em build. |
+| `connect_local_folder` **desktop** | `AuthStatus` | Valida que o caminho informado existe e é gravável (cria se preciso) e o adota como provedor ativo. Sem OAuth. |
 | `get_auth_status` | `AuthStatus` | Status do provedor ativo, sem disparar fluxo interativo (provedores OAuth: consulta o keyring/`SecretStore`; pasta local: confere se o caminho salvo ainda existe). |
 | `disconnect_provider` | `AuthStatus` | Desconecta do provedor ativo (qualquer um): remove o refresh token quando OAuth e limpa o cache de IDs de pasta. Emite `auth:status`. |
 
@@ -73,7 +75,8 @@ ponta, mas ficam sem botão acessível na UI até terem credenciais de produçã
 | `sync_now` | `SyncSummary` | Sync manual (bidirecional), gatilho `manual`. |
 | `get_last_sync` | `Option<LastSync>` | Último sync concluído nesta execução do app. |
 | `list_conflicts` | `Vec<Conflict>` | Conflitos pendentes (ambos os lados mudaram desde o último sync). |
-| `resolve_conflict` | `void` | Resolve um conflito mantendo `local` ou `remote`; desbloqueia o sync do emulador. |
+| `resolve_conflict` | `void` | Resolve um conflito mantendo `local` ou `remote`; a versão substituída vai para o backup local. Desbloqueia o sync do emulador quando não sobra conflito nele. |
+| `resolve_conflicts` | `Vec<ConflictChoiceResult>` | Aplica uma lista de `ConflictChoice` em ordem, um item por vez, seguindo adiante quando um falha. Cada item volta como `ok`, `changed` (o conflito sumiu ou os mtimes mudaram desde a listagem; nada aplicado) ou `failed` (com o `AppErrorPayload`). Emite `conflict:resolve-progress`. Usa a mesma trava do sync: espera um sync em andamento, e um sync novo espera o lote. |
 | `list_pending_ops` | `Vec<PendingOp>` | Fila offline visível: arquivos cuja transferência falhou e será refeita. Prioritárias listadas primeiro. |
 | `get_sync_queue` | `SyncQueueSnapshot` | Fila do sync em andamento (em voo e ainda não iniciada); vazia fora de um sync. |
 | `bring_to_front` | `bool` | Antecipa um arquivo da fila do sync em andamento. `false` = não está mais na fila. Distinto de `bump_pending_op`, que prioriza na fila offline de pendências. |
@@ -93,7 +96,7 @@ ponta, mas ficam sem botão acessível na UI até terem credenciais de produçã
 | Comando | Retorno | Descrição |
 | --- | --- | --- |
 | `get_settings` | `Settings` | Configurações do usuário; `autostart` é lido do SO (só desktop) e injetado na resposta. |
-| `set_autostart` **desktop** | `void` | Liga/desliga início automático com o sistema (persistido pelo SO). |
+| `set_autostart` | `void` | Liga/desliga início automático com o sistema (persistido pelo SO). No mobile é no-op. |
 | `set_triggers` | `void` | Liga/desliga os gatilhos automáticos de sync (`startup`/`emulatorStart`/`emulatorStop`). O sync manual nunca é afetado. |
 | `set_notification_level` | `void` | Define o nível de notificações nativas. |
 | `set_device_name` | `void` | Define o nome amigável deste dispositivo (não pode ser vazio). |
@@ -142,10 +145,11 @@ ponta, mas ficam sem botão acessível na UI até terem credenciais de produçã
 | `sync:completed` | `SyncSummary` | Fim de um sync bem-sucedido. |
 | `sync:error` | `SyncErrorEvent` | Erro que interrompeu o sync. `emulator: null` = erro geral, não específico de um emulador. |
 | `sync:conflict` | `Conflict` | Conflito detectado (ambos os lados mudaram). |
+| `conflict:resolve-progress` | `ConflictResolveProgress` | Progresso de `resolve_conflicts`: `{ completed, total }`, emitido com `completed = 0` no início e a cada item processado. |
 | `sync:state-changed` | `SyncStateChangedEvent` | Transição do `SyncState` do motor. `Conflict`/`Error` são momentâneos: o `sync_all` segue para os demais emuladores e volta a `idle` só ao fim da leva. |
 | `auth:status` | `AuthStatus` | Após `connect_google_drive`/`connect_dropbox`/`connect_onedrive`/`disconnect_provider`. |
 | `emulator:status` | `EmulatorStatusEvent` | Emulador monitorado abriu ou fechou (process watcher). |
-| `sync:cancelled` | `SyncSummary` | Sync interrompido pelo desligamento do app (menu "Sair"): as operações que faltavam não foram executadas. |
+| `sync:cancelled` | `SyncSummary` | Sync interrompido pelo desligamento do app (menu "Quit" da tray): as operações que faltavam não foram executadas. |
 | `log:entry` | `LogEntry` | Linha de log em tempo real, só publicada enquanto a janela de diagnóstico está aberta (`set_log_streaming`). |
 | `update:available` | `UpdateInfo` | Versão nova encontrada por `check_for_updates`. |
 | `app:panic` | `AppPanicPayload` | Panic capturado pelo hook global; o app segue vivo, mas a UI avisa que algo falhou de forma inesperada. |
@@ -159,17 +163,37 @@ ativo: ver [Provedores de storage](../explicacao/provedores-de-storage.md)), `Se
 `TriggerSettings` + `NotificationLevel`, `EmulatorProfile` + `DiscoveredEmulator` +
 `DiscoverySource`, `SyncCategories`, `SyncedGame`, `EmulatorStats`, `EmulatorSummary`,
 `SyncSummary` + `SyncProgress` + `SyncStarted` + `SyncDirection` + `LastSync`, `Conflict` +
-`ConflictResolution`, `PendingOp` (inclui `priority`), `QueuedOp` + `SyncQueueSnapshot`,
+`ConflictResolution` + `ConflictChoice` + `ConflictChoiceResult` + `ResolveOutcome` +
+`ConflictResolveProgress`, `SyncErrorEvent`, `EmulatorStatusEvent`, `PendingOp` (inclui `priority`), `QueuedOp` + `SyncQueueSnapshot`,
 `FileVersion`, `BackupEntry`, `SyncStateSnapshot` + `SyncStateChangedEvent` + `SyncStateKind`,
 `ErrorEntry`, `LogEntry`, `UpdateInfo`, `AppPanicPayload`.
 
 ## Erros
 
 Todo comando que falha rejeita com o shape `AppErrorPayload { code, message, detail }`.
-`code` é um enum fechado: ver a lista completa em `src/types/ipc.ts` (`AppErrorPayload.code`)
-e sua origem em `src-tauri/src/error.rs::AppError`. Adicionar uma variante exige
-atualizar os dois lados; o frontend localiza a mensagem pelo `code` e anexa o `detail`
-(texto técnico sem prefixo: caminho, nome, mensagem de lib).
+`code` é um enum fechado, definido em `src-tauri/src/error.rs` (`AppError::code`) e espelhado
+no union `AppErrorPayload.code` de `src/types/ipc.ts`. Adicionar uma variante exige atualizar
+os dois lados; o frontend localiza a mensagem pelo `code` e anexa o `detail` (texto técnico
+sem prefixo: caminho, nome, mensagem de lib).
+
+| `code` | Quando |
+| --- | --- |
+| `io` | Falha de I/O local (ler, gravar, criar pasta). |
+| `database` | Erro do SQLite. |
+| `network` | Falha de rede ou HTTP com o provedor remoto. |
+| `keyring` | Falha do cofre de credenciais do SO (só desktop). |
+| `zip` | Falha ao montar o pacote de diagnóstico (só desktop). |
+| `serialization` | JSON inválido ou inesperado. |
+| `auth` | Falha de autenticação: credencial não configurada, `state` divergente, login expirado ou negado. |
+| `emulator_not_detected` | A pasta escolhida não corresponde a nenhum perfil do catálogo. |
+| `emulator_exists` | Já existe um emulador cadastrado com esse nome. |
+| `file_busy` | Arquivo em uso pelo emulador durante a leitura; vira pendência. |
+| `remote_not_found` | Um ID remoto conhecido deixou de existir no provedor. |
+| `insufficient_disk_space` | Espaço livre insuficiente para o download. |
+| `integrity` | O conteúdo transferido não confere com o esperado. |
+| `folder_not_mounted` | A pasta raiz do emulador não existe mais (drive removível ou pasta de rede fora do ar). |
+| `case_conflict` | Já existe localmente um arquivo cujo nome difere só em maiúsculas/minúsculas. |
+| `other` | Demais erros; todo o texto vem em `message`/`detail`. |
 
 ## Manutenção do contrato
 

@@ -36,49 +36,53 @@ pelo **tipo de acesso do app** registrado no console, não por um parâmetro de 
 ```
 
 O listener ignora requisições alheias ao fluxo (ex.: o `favicon.ico` que o navegador pede)
-sem encerrar a espera, tem timeout de alguns minutos, e serve páginas HTML simples de
+sem encerrar a espera, tem timeout de 5 minutos (o mesmo vale para a espera do deep link no
+mobile), e serve páginas HTML simples de
 sucesso/erro para o usuário fechar a aba.
 
-O tipo de cliente OAuth precisa ser compatível com **redirect loopback em porta arbitrária**:
-só o tipo **Web application** com URIs específicas registradas (ver abaixo) cobre isso hoje;
-um cliente Desktop-app clássico também aceitaria loopback, mas foi abandonado em favor de um
-único client compartilhado com o mobile (próxima seção).
+O listener aceita redirect em qualquer porta de `127.0.0.1`, então o client do Google é do
+tipo **Aplicativo para computador** (Desktop app), que não exige registrar URI de redirect no
+console.
 
-## Por que existe um proxy Cloudflare Worker
+## Clients nativos, sem intermediário
 
-O Google exige um `client_secret` no token endpoint. Compilado no binário, ele é extraível de
-uma release publicada e poderia ser abusado conforme a base de usuários cresce. A solução foi
-mover a troca de token para um Cloudflare Worker minúsculo, que guarda o `client_secret` como
-secret cifrado do Cloudflare: o app só conhece a URL pública do Worker e um `PROXY_SECRET`
-compartilhado (header `X-Proxy-Secret`, que barra abuso casual da quota do Worker, não é um
-segredo forte por si só, já que também está embutido no binário). O `client_secret` nunca entra
-em nenhum artefato distribuído ou versionado; no CI, apenas `CLIENT_ID`, a URL do Worker e o
-`PROXY_SECRET` são injetados. Um fallback de desenvolvimento local (chamar o Google direto com
-um `client_secret` de dev, sem Worker) continua disponível. Ver
-[Decisões técnicas](../decisoes/decisoes-tecnicas.md#proxy-worker-esconde-o-client_secret).
+Cada plataforma usa um client OAuth nativo, e o app fala direto com o token endpoint de cada
+provedor. Nenhum servidor intermediário participa do login nem do sync.
 
-O **sync em si não passa pelo Worker**: só a troca/renovação de token. As chamadas à Drive
-API saem direto do app com o `access_token`.
+O Google exige um `client_secret` no token endpoint do client desktop, mesmo com PKCE. Ele
+acompanha o binário e, por definição, não é confidencial: a RFC 8252 e a própria
+documentação do Google partem do princípio de que um app distribuído a dispositivos não
+guarda segredo. O que protege a troca do authorization code é o PKCE mais a validação do
+`state`. No mobile o client do Google não tem secret. Dropbox e Microsoft (OneDrive) aceitam
+PKCE puro, com client público e sem secret nas duas plataformas.
 
-Esse Worker é uma particularidade do Google: Dropbox e a Microsoft (OneDrive) suportam PKCE
-puro para apps nativos, cliente público, sem `client_secret` nenhum, então a troca de código
-por token vai direto para o endpoint de cada um, sem proxy. Só o Google precisou desse desvio.
+## Fluxo no mobile: deep link por custom scheme
 
-## Fluxo no mobile: deep link via o mesmo Worker
+O Android não oferece redirect loopback ao navegador, então o redirect volta ao app como
+**deep link** de um custom scheme registrado no plugin `deep-link`. Cada provedor tem o seu:
 
-O Android não aceita redirect loopback (sandbox), e custom URI schemes puros (`slot2sync://`)
-não funcionam bem com os tipos de cliente que o Google oferece para fluxo PKCE via navegador.
-A solução final unifica desktop e mobile num único cliente OAuth do tipo **Web application**,
-com duas URIs de redirect registradas: `http://127.0.0.1` (desktop) e a URL do Worker (Android).
+| Provedor | Redirect mobile |
+| --- | --- |
+| Google | `com.googleusercontent.apps.<prefixo do client ID>:/oauth2redirect`, derivado do client ID em notação de domínio invertida, formato imposto pelo Google |
+| Dropbox | `db-<app key>://oauth2redirect` por padrão, sobrescrevível por `SLOT2SYNC_DROPBOX_MOBILE_REDIRECT` |
+| OneDrive | `msauth://com.slot2sync.app/<hash da assinatura>`, vindo de `SLOT2SYNC_ONEDRIVE_MOBILE_REDIRECT` (sem ela, só o login mobile do OneDrive falha, com mensagem explícita) |
 
-No Android, o Worker ganhou um endpoint adicional (`GET /oauth/callback`, chamado pelo Google)
-que responde com um redirect 302 para o deep link do app
-(`com.slot2sync.app:/oauth2redirect?code=...`). O app registra o listener de deep link antes
-de abrir o navegador (Custom Tab), recebe o código por aí, e troca o código pelo token chamando
-o mesmo endpoint `/token` do Worker: o redirect URI mobile usado nessa troca é calculado em
-runtime como `{url_do_worker}/oauth/callback`. Esse desenho substituiu uma primeira tentativa
-com um client Android dedicado (rejeitada pelo Google para fluxo PKCE via navegador); não há
-mais variável de client ID separada para Android.
+O client do Google no Android é do tipo **Android**, amarrado ao nome do pacote e ao SHA-1 da
+keystore que assina o APK, e precisa ter o esquema de URI personalizado habilitado nas
+configurações avançadas do client no Google Cloud Console. O ID vem de
+`SLOT2SYNC_GOOGLE_MOBILE_CLIENT_ID`.
+
+O comando de conexão registra o listener de deep link **antes** de abrir o navegador (Custom
+Tab), para não perder o redirect se o app já estiver em segundo plano. O listener fica ativo
+até chegar o redirect do próprio login: links que não correspondem ao redirect esperado
+(comparado por scheme, host, porta e caminho, ignorando a query) são descartados, e o
+listener é liberado quando o login termina, falha, expira ou é cancelado.
+
+O scheme do Google não fica no `tauri.conf.json`, porque cada build usa um client diferente
+(debug e release têm SHA-1 diferentes). Ele entra no build pela opção `--config` do CLI do
+Tauri, e o `build.rs` interrompe o build Android quando `SLOT2SYNC_GOOGLE_MOBILE_CLIENT_ID`
+está definido mas o scheme correspondente não aparece na configuração do plugin. Passo a
+passo em [Como configurar o tooling pendente](../guias/setup-tooling-pendente.md#rodar-o-app-android-localmente-com-o-login-do-google).
 
 ## `OAuthConfig` parametrizado por provedor
 
@@ -90,29 +94,49 @@ usa `token_access_type=offline`, a Microsoft já cobre isso via o escopo `offlin
 mecanismo de PKCE/loopback/deep-link em si (`authorize_interactive`, `exchange_code`,
 `refresh_access_token`) não mudou: só passou a ler esses campos do `config` em vez de
 constantes do Google hardcoded. `AuthManager::new_for(provider, ...)` monta o `OAuthConfig`
-certo a partir das variáveis de ambiente daquele provedor.
+certo a partir das variáveis embutidas daquele provedor; no Google, a config escolhe o client
+desktop ou o mobile conforme a plataforma do build, e o redirect mobile (`mobile_redirect`) só
+existe no mobile.
 
 ## Armazenamento de tokens
 
-- **Refresh token**: nunca em texto plano no disco fora de um cofre de segredos. A interface
-  `SecretStore` (`src-tauri/src/secrets.rs`) abstrai onde ele mora: `KeyringStore` usa o
-  cofre nativo do SO no desktop (Credential Manager/Keychain/Secret Service); `SqliteSecretStore`
-  usa uma tabela dedicada no SQLite privado do app no mobile, onde a crate de keyring não tem
-  suporte, inacessível a outros apps pelo sandbox do Android/iOS. Cada provedor OAuth grava
-  numa chave própria do cofre (não existe uma única chave compartilhada); trocar de provedor
-  não sobrescreve nem invalida o refresh token de outro já conectado antes. A mesma interface
-  também guarda o `device_id` estável usado na resolução de conflito (ver
+- **Refresh token**: nunca em texto plano no disco. A interface `SecretStore`
+  (`src-tauri/src/secrets.rs`) abstrai onde ele mora: `KeyringStore` usa o cofre nativo do SO
+  no desktop (Credential Manager/Keychain/Secret Service); `SqliteSecretStore`, no mobile, onde
+  a crate de keyring não tem suporte, grava numa tabela `secrets` do SQLite privado do app,
+  com cada valor cifrado por uma chave do **Android Keystore** que nunca sai do Keystore. Um
+  valor que não pode mais ser decifrado (por exemplo, depois de restaurar os dados em outro
+  aparelho) é descartado: o usuário faz login de novo e um novo `device_id` é gerado. Os
+  dados do app ficam fora do backup do dispositivo (`allowBackup="false"` no manifest). Cada
+  provedor OAuth grava numa chave própria do cofre; trocar de provedor não sobrescreve nem
+  invalida o refresh token de outro já conectado antes. A mesma interface também guarda o
+  `device_id` estável usado na resolução de conflito (ver
   [Sincronização e conflitos](./sincronizacao-e-conflitos.md)).
-- **Access token**: só em memória, renovado automaticamente antes de expirar; nunca persiste.
+- **Access token**: só em memória, renovado automaticamente quando faltam menos de 60s para
+  expirar; nunca persiste.
 - **Tokens nunca cruzam a boundary IPC.** O frontend só recebe `AuthStatus { connected, email }`.
 
 ## Configuração de credenciais (desenvolvimento)
 
-O `build.rs` lê um `.env` na raiz em build-time e injeta as variáveis `SLOT2SYNC_*` (shell tem
-precedência sobre o arquivo). Sem `SLOT2SYNC_GOOGLE_CLIENT_ID` configurado, o app sobe
-normalmente, mas conectar ao Drive retorna um erro explicativo; o mesmo vale para
-`SLOT2SYNC_DROPBOX_CLIENT_ID`/`SLOT2SYNC_ONEDRIVE_CLIENT_ID`, hoje sem valor de produção
-cadastrado (por isso os dois aparecem desativados na tela de login, ver
-[Provedores de storage](./provedores-de-storage.md)). Passo a passo de criação das
-credenciais em cada console e variáveis necessárias: veja o `.env.example` na raiz do
-repositório e o [onboarding](../tutoriais/onboarding.md).
+O `build.rs` lê um `.env` na raiz em build-time e reexporta as variáveis `SLOT2SYNC_*` para o
+`option_env!` do código (variável já exportada no shell tem precedência sobre o arquivo).
+Por provedor, só o client ID é obrigatório:
+
+| Provedor | Obrigatória | Opcionais |
+| --- | --- | --- |
+| Google Drive (desktop) | `SLOT2SYNC_GOOGLE_CLIENT_ID` | `SLOT2SYNC_GOOGLE_CLIENT_SECRET` (na prática obrigatória: o Google recusa a troca do code sem ela) |
+| Google Drive (mobile) | `SLOT2SYNC_GOOGLE_MOBILE_CLIENT_ID` | nenhuma |
+| Dropbox | `SLOT2SYNC_DROPBOX_CLIENT_ID` | `SLOT2SYNC_DROPBOX_MOBILE_REDIRECT` |
+| OneDrive | `SLOT2SYNC_ONEDRIVE_CLIENT_ID` | `SLOT2SYNC_ONEDRIVE_MOBILE_REDIRECT` |
+
+Sem o client ID de um provedor, o app sobe normalmente e registra um aviso no log; conectar
+àquele provedor retorna um erro de credencial não configurada. Os botões de Dropbox e OneDrive
+aparecem desativados na tela de login independentemente disso (ver
+[Provedores de storage](./provedores-de-storage.md)).
+
+Três detalhes do parser do `.env`: comentário na mesma linha entra no valor (comentários
+sempre em linha própria); variável exportada no shell faz a linha do arquivo ser ignorada; e
+os valores entram no binário na compilação, então, se um valor trocado não surtir efeito,
+`cargo clean -p slot2sync` força a recompilação. Passo a passo de criação das credenciais em
+cada console: veja o `.env.example` na raiz do repositório e o
+[onboarding](../tutoriais/onboarding.md).

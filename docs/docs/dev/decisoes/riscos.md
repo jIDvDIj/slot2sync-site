@@ -13,7 +13,7 @@ Riscos identificados na arquitetura do Slot2Sync e como cada um é tratado. A co
 | 6 | Keyring no Linux (Secret Service) | Abstração de token storage (`SecretStore`); fallback possível sem tocar no resto | ✅ estrutural |
 | 7 | Uploads grandes (savestates > 50MB) | Resumable upload acima do limite de upload simples | ✅ |
 | 8 | Offline-first | Falha de rede → pendência persistida; retry no próximo gatilho | ✅ |
-| 9 | Ambiente de dev WSL2 sobre `/mnt/c` | Rodar `tauri dev`/`build` no Windows nativo | ✅ documentado nas instruções de ambiente do repositório |
+| 9 | Ambiente de dev WSL2 sobre `/mnt/c` | Rodar `tauri dev`/`build` no Windows nativo | ✅ documentado no onboarding |
 | 10 | Saves independentes de dispositivos diferentes sobrescritos no primeiro sync | `device_id` estável (keyring) estampado no Drive; conflito explícito quando a origem é outro dispositivo | ✅ |
 
 ## Detalhamento
@@ -22,8 +22,8 @@ Riscos identificados na arquitetura do Slot2Sync e como cada um é tratado. A co
 `mtime` local e `modifiedTime` do Drive vêm de relógios diferentes; entre duas máquinas o
 problema dobra. Tudo é comparado em UTC (epoch ms), com tolerância de ±2s. O par
 `(local, drive)` do último sync, gravado no manifest, permite reconhecer "nada mudou" mesmo
-com skew maior que a tolerância. Como o sync nunca deleta, o pior caso é sobrescrita de um
-save antigo no lado perdedor, recuperável pelo histórico de revisões do Drive.
+com skew maior que a tolerância. Quando os dois lados mudam, a decisão é do usuário, e a
+versão substituída, local ou remota, fica guardada como backup local.
 
 ### 2. Rate limits das APIs de provedor remoto
 `remote::http::send_with_retry` (transporte compartilhado por Drive/Dropbox/OneDrive) aplica
@@ -51,7 +51,7 @@ análise: ver [Geração automática da boundary IPC](./geracao-automatica-ipc.m
 ### 6. Keyring no Linux
 `keyring` depende do Secret Service (GNOME Keyring/KWallet), ausente em setups minimalistas.
 A camada `SecretStore` isola o keyring, permitindo fallback futuro sem alterar o resto.
-O `device_id` (BUG-004) também mora no keyring e degrada para `None` quando indisponível, sem
+O `device_id` também mora no keyring e degrada para `None` quando indisponível, sem
 abortar o sync.
 
 ### 7. Uploads grandes
@@ -67,8 +67,8 @@ como erro fatal.
 
 ### 9. Ambiente de dev (WSL2)
 O repositório vive em `/mnt/c` sob WSL, mas o alvo de produção é Windows. As instruções de
-ambiente (WSL/`CARGO_TARGET_DIR`, fix do rollup) ficam documentadas na raiz do repositório do
-app, não duplicadas aqui, para não divergirem de uma fonte para a outra.
+ambiente (WSL/`CARGO_TARGET_DIR`, fix do rollup) ficam no
+[Onboarding](../tutoriais/onboarding.md#7-ambiente-wsl-fixes-recorrentes).
 
 ### 10. Saves independentes de dispositivos diferentes no primeiro sync
 A resolução por mtime + manifest (risco #1) cobre conflitos a partir do **segundo** sync de um

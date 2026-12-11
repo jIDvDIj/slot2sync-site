@@ -27,10 +27,10 @@ nunca vê um tipo específico de provedor.
 
 | Provedor | Endereçamento | Autenticação | Status |
 | --- | --- | --- | --- |
-| **Google Drive** | ID opaco por arquivo/pasta, com cache local (`storage/drive_folders`) | OAuth2 + PKCE via proxy Worker (ver [Autenticação](./autenticacao.md)) | ✅ Disponível |
+| **Google Drive** | ID opaco por arquivo/pasta, com cache local (`storage/drive_folders`) | OAuth2 + PKCE com client nativo por plataforma (ver [Autenticação](./autenticacao.md)) | ✅ Disponível |
 | **Pasta local ou de rede** | Caminho de filesystem: o "provedor" é literalmente um diretório escolhido pelo usuário | Nenhuma | ✅ Disponível |
-| **Dropbox** | Path dentro da App Folder do app (Dropbox não tem conceito de ID de pasta) | OAuth2 + PKCE puro, sem proxy | 🟡 Backend pronto, desativado na UI |
-| **OneDrive** | Path dentro da pasta especial `approot` (Microsoft Graph) | OAuth2 + PKCE puro, sem proxy | 🟡 Backend pronto, desativado na UI |
+| **Dropbox** | Path dentro da App Folder do app (Dropbox não tem conceito de ID de pasta) | OAuth2 + PKCE puro, client público | 🟡 Backend pronto, desativado na UI |
+| **OneDrive** | Path dentro da pasta especial `approot` (Microsoft Graph) | OAuth2 + PKCE puro, client público | 🟡 Backend pronto, desativado na UI |
 
 A pasta local/de rede é o caso mais simples: não fala com nenhuma API, só lê e escreve no
 caminho informado, útil para quem já sincroniza essa pasta por fora (Syncthing, um NAS, um

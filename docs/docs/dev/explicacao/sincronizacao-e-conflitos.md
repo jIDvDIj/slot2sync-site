@@ -12,7 +12,9 @@ no manifest do último sync bem-sucedido:
 1. **Sem manifest (primeiro sync do arquivo)**: o mtime ainda não é evidência confiável de
    "qual versão vale mais": um save recém-criado num dispositivo novo tem mtime de hoje, mas
    pode valer muito menos que um save antigo com 100h de progresso no provedor remoto. Por
-   isso, **o remoto sempre vence** quando os dois lados já existem e diferem, mas só depois
+   isso, **o remoto vence** quando os dois lados já existem e diferem (exceto quando a versão
+   remota foi publicada por outro dispositivo, que vira conflito, ver
+   [Identidade estável do dispositivo](#identidade-estavel-do-dispositivo)), mas só depois
    de o arquivo local ser copiado para uma pasta de backup
    (`<dados do app>/backups/<emulador>/<timestamp>/`). O backup roda **antes** do download e,
    se falhar, o download não acontece: nunca há sobrescrita sem rede de segurança.
@@ -23,20 +25,49 @@ no manifest do último sync bem-sucedido:
    relógios das duas máquinas divergem.
 3. **Com manifest, os dois lados mudaram**: conflito real. O Slot2Sync não escolhe sozinho:
    registra o conflito, **bloqueia o sync daquele emulador** (os demais continuam normais) e
-   notifica o usuário. A página do emulador mostra uma seção com os dois lados lado a lado
-   (data, tamanho, dispositivo de origem: todo upload marca a origem no arquivo remoto, então
-   dá para saber exatamente qual máquina gravou qual versão; no Drive isso é uma
-   `appProperties` nativa, nos demais provedores um índice-sidecar, ver
-   [Provedores de storage](./provedores-de-storage.md#atribuicao-de-dispositivo-sem-appproperties)).
-   O usuário escolhe `local` ou `remote`; ao manter o remoto, o local preterido vai para backup
-   antes de ser sobrescrito; ao manter o local, a versão remota é sobrescrita sem backup do
-   Slot2Sync (conta com o histórico de revisões do próprio provedor, quando ele tiver um, como
-   rede de segurança).
+   notifica o usuário. No momento da detecção, uma cópia do lado local vai para
+   `<dados do app>/backups/<emulador>/conflicts/`, para o usuário inspecionar antes de
+   decidir. Todo upload marca a origem no arquivo remoto, então dá para saber qual máquina
+   gravou qual versão: no Drive isso é uma `appProperties` nativa, nos demais provedores um
+   índice-sidecar, ver
+   [Provedores de storage](./provedores-de-storage.md#atribuicao-de-dispositivo-sem-appproperties).
 
 Sobrescrever sem perguntar é justamente o que as duas primeiras versões do Slot2Sync faziam
 por padrão (comparar mtime bruto), e cada uma perdeu saves de verdade: daí o backup automático
 no primeiro sync e o bloqueio explícito em conflito real serem tratados como parte do motor de
 decisão, não como exceções.
+
+## Resolução de conflitos
+
+Os conflitos de todos os emuladores aparecem numa página própria da UI (**Conflitos**), com
+filtro por emulador; a página de cada emulador mostra só um aviso com a contagem e um atalho
+para ela. Para cada arquivo, a UI mostra os dois lados (data, tamanho, dispositivo de
+origem) e o usuário marca **deste dispositivo**, **do remoto** ou **depois**, um a um ou em
+massa sobre os selecionados. As escolhas só valem quando aplicadas, e sair da página com
+escolhas pendentes pede confirmação.
+
+Aplicar chama `resolve_conflicts`, que processa a lista em ordem, uma escolha por vez:
+
+- Cada item leva os mtimes que a UI viu ao listar. Se o conflito já não existe ou os mtimes
+  mudaram desde então, o item volta como `changed` e não é aplicado: o usuário confere as
+  versões de novo.
+- Uma falha num item não interrompe os demais: o resultado volta por item (`ok`, `changed`
+  ou `failed` com o erro), e a UI mantém marcadas as escolhas que falharam.
+- O progresso sai pelo evento `conflict:resolve-progress` (`completed`/`total`).
+- O lote usa a mesma trava de execução do sync: espera um sync em andamento terminar, e um
+  sync disparado durante o lote espera o lote.
+
+Nos dois sentidos, a versão substituída fica guardada como backup neste dispositivo, em
+`<dados do app>/backups/<emulador>/conflito-<timestamp>/<categoria>/`:
+
+- **Manter a versão remota**: o arquivo local é copiado para o backup e só então a versão
+  remota é baixada por cima.
+- **Manter a versão local**: a versão remota é baixada para o backup e só então a local é
+  enviada por cima. Se esse download falhar, nada é enviado e o conflito continua pendente.
+
+Resolver remove o conflito e desbloqueia o sync do emulador quando não sobra nenhum. O
+comando `resolve_conflict` (um arquivo por chamada) continua na boundary com o mesmo
+comportamento de backup.
 
 ## Identidade estável do dispositivo
 
@@ -98,6 +129,11 @@ de upload individual. Uploads preservam o mtime original; downloads gravam em ar
 temporário e fazem `rename` atômico, depois aplicam o mtime remoto como mtime local: um save
 nunca fica corrompido por uma queda no meio da escrita. **Não existe operação de delete**: o
 sync nunca apaga nada no provedor remoto.
+
+Antes de virar caminho local, cada caminho listado pelo provedor é validado: uma entrada
+remota cujo nome não corresponde a um arquivo comum dentro da pasta da categoria, em
+qualquer SO, fica fora do sync com um aviso no log, e o restante da pasta sincroniza
+normalmente.
 
 A listagem recursiva de uma pasta de categoria (`list_tree`) fica em cache por 30s no
 `DriveClient`, invalidado por inteiro após qualquer upload/rename: evita relistar a mesma

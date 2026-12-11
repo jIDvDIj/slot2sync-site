@@ -1,7 +1,5 @@
 # Slot2Sync
 
-**Seus jogos, do ponto exato onde você parou, em qualquer máquina.**
-
 O Slot2Sync é um aplicativo para computador que guarda automaticamente seus **saves e
 savestates** de emuladores de retrogames no **Google Drive** (ou numa pasta local ou de
 rede, se preferir). Você joga no PC de casa, depois abre o mesmo jogo no notebook e
@@ -15,11 +13,12 @@ preocupar em perder progresso.
    sobrescrita silenciosa.
 2. **Suas credenciais ficam só suas.** O Slot2Sync só enxerga os arquivos que ele mesmo
    cria no Drive. O token de acesso fica guardado no cofre de credenciais do seu sistema
-   operacional.
-3. **Automático.** Depois de conectar a conta e apontar a pasta do emulador, não há mais
-   nada para fazer.
-4. **Resiliente a falhas.** Sem internet, ou com o arquivo em uso? Vira uma pendência
-   resolvida assim que possível, nunca um erro que trava o app.
+   operacional e nunca é enviado a outro servidor além do provedor.
+3. **Automático.** Depois de conectar a conta e apontar a pasta do emulador, a
+   sincronização acontece sozinha nos momentos descritos em
+   [Sincronização](sincronizacao.md).
+4. **Resiliente a falhas.** Sem internet ou com o arquivo em uso, a operação vira uma
+   pendência e é refeita na próxima sincronização, sem travar o app.
 
 ## Por onde começar
 

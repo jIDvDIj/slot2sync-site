@@ -49,30 +49,37 @@ As dependências do Rust são baixadas automaticamente na primeira compilação
 
 ## 3. Configurar as credenciais OAuth
 
-Sem credenciais o app **sobe normalmente**, mas o botão de conectar ao Drive retorna um
-erro explicativo. Para habilitar o Drive:
+Sem credenciais o app **sobe normalmente**, mas conectar ao Drive retorna um erro de
+credencial não configurada. Para habilitar o Drive no desktop:
 
 1. Crie um projeto no [Google Cloud Console](https://console.cloud.google.com/), ative a
    **Google Drive API**, configure a OAuth consent screen (tipo External, sua conta como
-   test user) e crie uma credencial **OAuth Client ID** do tipo **Desktop app**.
+   test user) e crie uma credencial **OAuth Client ID** do tipo **Aplicativo para
+   computador** (Desktop app). Não há URI de redirect a registrar: o login usa loopback em
+   `127.0.0.1`.
 2. Copie `.env.example` → `.env` na raiz e preencha:
 
    ```
    SLOT2SYNC_GOOGLE_CLIENT_ID=seu-client-id
-   SLOT2SYNC_GOOGLE_CLIENT_SECRET=seu-secret   # só no fluxo de dev local sem Worker
+   SLOT2SYNC_GOOGLE_CLIENT_SECRET=seu-secret
    ```
+
+   O secret é necessário: o token endpoint do Google recusa a troca do code sem ele. Num app
+   instalado ele não é confidencial. Comentários no `.env` ficam sempre em linha própria (um
+   `# nota` na mesma linha entra no valor).
 
 O `src-tauri/build.rs` injeta essas variáveis em build-time (variáveis do shell têm
 precedência sobre o `.env`). O escopo OAuth é `drive.file`: o app só enxerga o que ele
-mesmo cria.
+mesmo cria. Para o login do Google no Android, que usa outro client e outra variável, veja
+[Rodar o app Android localmente](../guias/setup-tooling-pendente.md#rodar-o-app-android-localmente-com-o-login-do-google).
 
 Não é preciso configurar nada para testar a **pasta local/de rede**: ela não usa OAuth. Já
 Dropbox (`SLOT2SYNC_DROPBOX_CLIENT_ID`) e OneDrive (`SLOT2SYNC_ONEDRIVE_CLIENT_ID`) têm o
-backend pronto, mas os botões ficam desativados na UI até essas variáveis existirem em
-produção, ver [Provedores de storage](../explicacao/provedores-de-storage.md).
+backend pronto, mas os botões ficam desativados na UI, ver
+[Provedores de storage](../explicacao/provedores-de-storage.md).
 
-> Passo a passo completo do fluxo PKCE, armazenamento de tokens e o proxy Cloudflare Worker
-> usado em produção: [Autenticação](../explicacao/autenticacao.md).
+> Fluxo PKCE, clients por plataforma e armazenamento de segredos:
+> [Autenticação](../explicacao/autenticacao.md).
 
 ---
 
@@ -84,8 +91,9 @@ No **PowerShell** (Windows nativo):
 npm run tauri dev      # compila o Rust na 1ª vez e abre a janela "Slot2Sync"
 ```
 
-A janela deve exibir o status do backend pronto, confirmando a boundary `invoke` → Rust
-funcionando de ponta a ponta.
+Na primeira execução a janela abre na tela de escolha do provedor de armazenamento, com o
+campo de nome do dispositivo. A pasta local/de rede funciona sem credencial nenhuma e serve
+para confirmar a boundary `invoke` → Rust de ponta a ponta.
 
 ---
 
@@ -96,7 +104,8 @@ npm run tauri build    # gera o instalador/binário de produção
 ```
 
 Logs de operação ficam no diretório de logs do app
-(`%LOCALAPPDATA%\com.slot2sync.app\logs` no Windows), com rotação diária.
+(`%LOCALAPPDATA%\com.slot2sync.app\logs` no Windows), com rotação diária
+(`slot2sync.log.AAAA-MM-DD`).
 
 ---
 
@@ -121,16 +130,27 @@ sh scripts/check-licenses.sh                          # licenças das deps (carg
 ```
 
 - **CI** (`.github/workflows/ci.yml`): em cada PR roda, em jobs paralelos:
-  `lint`/`format:check`/`i18n:check`/`build` do frontend; testes Rust em **Windows e
-  Linux**; `clippy` (warnings bloqueantes); `cargo audit` (RustSec); licenças
-  (`cargo-deny`); cobertura (`cargo-tarpaulin` → Codecov). O job
-  **`ci-passed`** agrega tudo: é o único required check da proteção de branch. O check
-  Android (`cargo check` do target mobile) está temporariamente desativado, veja
-  [Setup de tooling pendente](../guias/setup-tooling-pendente.md).
-- **Release** (`.github/workflows/release.yml`): push na `main` calcula a versão pelos
-  Conventional Commits, cria a tag `app-v*`, monta as release notes
-  (`relnotes/vX.Y.md` + API do GitHub) e builda/publica para macOS/Linux/Windows,
-  validando antes os secrets de credenciais.
+  `lint`/`format:check`/`i18n:check`/`build` do frontend, mais uma guarda que recusa o
+  `AndroidManifest.xml` com um scheme de OAuth do Google (sobra de um `tauri android dev`
+  local, ver [Setup de tooling pendente](../guias/setup-tooling-pendente.md#rodar-o-app-android-localmente-com-o-login-do-google));
+  testes Rust em **Windows e Linux**; `clippy` (warnings bloqueantes); `cargo audit`
+  (RustSec); varredura de segredos no diff (`gitleaks`); licenças (`cargo-deny`); cobertura
+  (`cargo-tarpaulin` → Codecov). O job **`ci-passed`** agrega tudo: é o único required check
+  da proteção de branch. O check Android (`cargo check` do target mobile) está desativado.
+- **Branches**: o trabalho sai de `develop` e volta por PR para ela; a `main` só aceita PR
+  vindo da `develop` (workflow `branch-guard.yml`). O repositório apaga a branch de origem
+  ao fazer merge de um PR, e isso inclui a `develop` quando ela é mergeada na `main`: depois
+  desse merge, a `develop` precisa ser recriada a partir da `main`.
+- **Release** (`.github/workflows/release.yml`): todo push na `main` calcula a próxima
+  versão pelos Conventional Commits (`fix` → patch, `feat` → minor), cria a tag
+  `app-vX.Y.Z`, monta as release notes (`relnotes/vX.Y.md`, quando existe, mais as notas
+  geradas pela API do GitHub) e builda e publica para macOS (Apple Silicon e Intel), Linux
+  e Windows, validando antes os secrets de credenciais do Google. Um bump de major só sai
+  quando o milestone `vN.0` correspondente estiver concluído; antes disso, vira minor. Os
+  instaladores recebem atestação de proveniência SLSA, e os artefatos de atualização
+  automática são gerados quando existe a chave de assinatura do updater. Os jobs Android
+  existem mas estão desativados (`if: false`): o release publica só os builds desktop, com
+  as credenciais do Google. Dropbox e OneDrive não entram no build de release.
 
 ---
 
@@ -174,7 +194,7 @@ src-tauri/src/        # Backend Rust: TODA a lógica de negócio
 ├── commands.rs       # Boundary #[tauri::command]: toda ela vive aqui
 ├── state.rs          # AppState (auth, db, engine, last_sync)
 ├── constants.rs      # Pastas do Drive, chaves keyring, triggers (sem magic strings)
-├── secrets.rs        # Trait SecretStore: KeyringStore (desktop) / SqliteSecretStore (mobile)
+├── secrets.rs        # Trait SecretStore: KeyringStore (desktop) / SqliteSecretStore cifrado (mobile)
 ├── platform/         # Código exclusivo por plataforma (tray, watcher, autostart vs. init mobile)
 ├── auth/             # OAuth2 + PKCE parametrizado por provedor, refresh automático de token
 ├── remote/            # Trait RemoteProvider + tipos genéricos (todo provedor implementa isto)
@@ -188,7 +208,6 @@ src/                  # Frontend React: UI "burra", só invoke/emit
 ├── hooks/            # Auth, descoberta, sync, conflitos, settings
 ├── lib/ipc.ts        # Único lugar que chama invoke()
 └── types/ipc.ts      # Espelho TS das structs Rust + nomes de eventos
-worker/               # Cloudflare Worker: proxy do token endpoint OAuth
 ```
 
 > **Separação desktop / mobile**: código exclusivo do desktop é guardado com `#[cfg(desktop)]`

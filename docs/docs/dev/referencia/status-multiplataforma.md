@@ -16,16 +16,16 @@ acesso a arquivos e de gatilhos**:
 
 | Aspecto | Desktop | Mobile (Android/iOS) |
 | --- | --- | --- |
-| Detecção de abrir/fechar emulador | `sysinfo` (process watcher) | Impossível (sandbox): sync manual / ao abrir o app |
+| Gatilhos de sync | abrir o app, abrir/fechar emulador (`sysinfo`), mudança de arquivo, verificação periódica, manual, sair pela bandeja | abrir o app, voltar ao app (bidirecional), sair para segundo plano (só envio), manual; não há como detectar o emulador (sandbox) |
 | Acesso aos saves de outro app | caminho de filesystem direto | Concessão explícita (SAF / Document Picker) |
 | "Subir com o sistema" (autostart) | sim | não existe |
 | Bandeja / janela escondível | sim | não existe (webview único) |
-| Token OAuth | Keychain/Win/Secret Service | iOS Keychain / Android Keystore |
-| Redirect do OAuth | loopback / proxy Worker | deep link (esquema de URI) |
+| Segredos (refresh token, `device_id`) | Credential Manager / Keychain / Secret Service | Android: SQLite privado com valores cifrados por chave do Android Keystore; iOS: não implementado |
+| Redirect do OAuth | loopback em `127.0.0.1` | deep link (custom scheme por provedor) |
 | Provedor "pasta local/de rede" | sim (diálogo nativo de pasta) | não (nenhum caminho de filesystem direto sem SAF) |
 
-Decisão de produto: no mobile o sync não precisa ser automático, o modelo é "configura
-a pasta uma vez → sincroniza sob demanda".
+Decisão de produto: no mobile o modelo é "configura a pasta uma vez e sincroniza ao abrir,
+ao voltar ao app e ao sair dele", sem monitorar o emulador.
 
 ## Status por fase
 
@@ -36,10 +36,10 @@ a pasta uma vez → sincroniza sob demanda".
 | 2: Abstração de storage (`LocalStorage`/`FileLoc`) | Todo I/O do engine isolado atrás do trait; `DesktopStorage` implementa via `tokio::fs`. | ✅ Concluída |
 | 3: Scaffolding Android | SDK/NDK, `tauri android init`, APK debug em device físico. | ✅ Concluída |
 | 4: Plugin nativo de acesso a saves (SAF/bookmarks) | Lado Rust (`MobileStorage`, `PluginBridge`) pronto e validado por compilação Android. Esqueleto Kotlin (`StoragePlugin.kt`) escrito, não validado em device. iOS (Swift) não implementado. | 🟡 Interface Rust pronta |
-| 5: OAuth mobile (deep link) | Client OAuth Web único cobrindo desktop+Android via o proxy Worker (`/oauth/callback` + `MOBILE_REDIRECT_SUFFIX`), deep link `com.slot2sync.app:/oauth2redirect`. | ✅ Concluída |
-| 6: Keyring mobile (`SecretStore`) | Trait `SecretStore`; `KeyringStore` (desktop) e `SqliteSecretStore` (mobile, tabela `secrets`). | ✅ Concluída |
+| 5: OAuth mobile (deep link) | Client Google do tipo Android com redirect no scheme do client ID invertido, passado ao build por `--config`; Dropbox e OneDrive com redirect próprio por variável de build. Sem servidor intermediário. | ✅ Concluída |
+| 6: Keyring mobile (`SecretStore`) | Trait `SecretStore`; `KeyringStore` (desktop) e `SqliteSecretStore` (mobile, tabela `secrets`, valores cifrados por um plugin nativo com chave do Android Keystore). Dados do app fora do backup do dispositivo. Plugin equivalente no iOS não implementado. | ✅ Android |
 | 7: Gatilhos e UI mobile | `resume`/`pause` como gatilhos de sync; `AddEmulatorDialog`/`SettingsPage` e outros componentes adaptados por plataforma (`usePlatform`/`isMobile`). | ✅ Concluída |
-| 8: Empacotamento e distribuição mobile | APK assinado (`slot2sync.jks`) e job `android` no CI existem; secrets do GitHub ainda não cadastrados (`if: false` nos jobs `android`/`android-check`). iOS (App Store) não iniciado. | 🟡 Secrets pendentes |
+| 8: Empacotamento e distribuição mobile | Assinatura do APK pela keystore de release (lida de `keystore.properties`, gerado só no CI) e job `android` no `release.yml` existem, mas os jobs `android` e `android-check` seguem com `if: false`: o release publica só os builds desktop. iOS (App Store) não iniciado. | 🟡 Desativado no CI |
 
 ## Onde rodar o quê
 
@@ -58,6 +58,6 @@ a pasta uma vez → sincroniza sob demanda".
   (ex.: `Android/data/` no Android 11+, ou app iOS sem `UIFileSharingEnabled`), o sync
   vira import/export manual de arquivo. Varia por emulador.
 - **Keyring Android**: sem suporte pronto na crate `keyring`, daí o `SecretStore`
-  próprio via SQLite.
+  próprio via SQLite, com os valores cifrados pelo Android Keystore.
 - **iOS**: custo de conta Apple Developer + revisão da App Store; prioridade menor que
   Android dado o sandbox mais rígido.

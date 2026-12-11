@@ -20,8 +20,8 @@ npm install
 
 ## Instalar o hook de commit num clone novo
 
-Já instalado neste clone (o `.git/` é compartilhado entre Windows e WSL). Em clones
-novos ou outras máquinas:
+O `.git/` não é versionado, então a instalação é feita uma vez por clone (no WSL e no
+Windows o mesmo clone em `/mnt/c` compartilha o `.git/`):
 
 ```bash
 sh scripts/install-hooks.sh
@@ -67,6 +67,11 @@ Para ele valer como porteiro:
    - `codecov/patch`: cobertura do código novo ≥ 80% (política em `codecov.yml`).
 
 Os checks só aparecem na lista de seleção depois da **primeira execução** de cada um.
+
+A opção do repositório que apaga a branch de origem no merge (**Settings → General →
+Automatically delete head branches**) está ligada. Como a `main` só recebe PR vindo da
+`develop`, cada promoção apaga a `develop` no GitHub, e ela precisa ser recriada a partir da
+`main` em seguida (ou a opção desligada).
 Abra o PR primeiro, configure depois. A partir daí, adicionar/remover jobs do CI exige
 atualizar apenas o `needs` do `ci-passed`, sem mexer no GitHub.
 
@@ -87,9 +92,10 @@ reativar:
 2. Remover o `if: false` do job `android` (`release.yml`) e do `android-check` (`ci.yml`).
 3. Devolver `android-check` à lista `needs` do job `ci-passed` no `ci.yml`.
 
-O job `android` monta o scheme do Google a partir do secret e o passa ao build pelo
-`TAURI_CONFIG`, no passo "Register the Google scheme in the deep-link config". Nada disso fica no
-repositório.
+O job `android` monta o scheme do Google a partir do secret, grava a configuração do plugin
+`deep-link` num arquivo temporário do runner e o passa ao build com `--config`, no passo
+"Register the Google scheme in the deep-link config". O CLI do Tauri para Android ignora a
+variável de ambiente `TAURI_CONFIG`, por isso o arquivo. Nada disso fica no repositório.
 
 ## Rodar o app Android localmente com o login do Google
 
@@ -110,8 +116,10 @@ e schemes diferentes. Nos dois, o esquema de URI personalizado precisa estar hab
 configurações avançadas do client no Google Cloud Console; em clients novos ele vem
 desligado.
 
-Para rodar localmente, monte o `TAURI_CONFIG` a partir do `.env` antes do
-`tauri android dev`, na raiz do repositório. No **PowerShell**:
+Para rodar localmente, grave a configuração do plugin num arquivo a partir do `.env` e passe
+esse arquivo com `--config` ao `tauri android dev` (ou `build`), na raiz do repositório. O
+CLI do Tauri para Android ignora a variável de ambiente `TAURI_CONFIG`, então ela não serve
+aqui. No **PowerShell**:
 
 ```powershell
 $id = (Select-String -Path .env -Pattern '^SLOT2SYNC_GOOGLE_MOBILE_CLIENT_ID=(.*)$').Matches[0].Groups[1].Value.Trim().Trim([char[]]'"''')
@@ -119,8 +127,9 @@ $prefix = $id -replace '\.apps\.googleusercontent\.com$', ''
 $conf = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
 $google = @{ scheme = @("com.googleusercontent.apps.$prefix"); pathPrefix = @('/oauth2redirect') }
 $mobile = @($conf.plugins.'deep-link'.mobile) + $google
-$env:TAURI_CONFIG = ConvertTo-Json -Depth 10 -Compress @{ plugins = @{ 'deep-link' = @{ mobile = $mobile } } }
-npm run tauri android dev
+$file = Join-Path $env:TEMP 'slot2sync-deep-link.json'
+ConvertTo-Json -Depth 10 -Compress @{ plugins = @{ 'deep-link' = @{ mobile = $mobile } } } | Set-Content $file
+npm run tauri android dev -- --config $file
 ```
 
 No **bash**:
@@ -128,21 +137,34 @@ No **bash**:
 ```bash
 prefix=$(sed -n 's/^SLOT2SYNC_GOOGLE_MOBILE_CLIENT_ID=//p' .env | tr -d "\"' \r")
 prefix=${prefix%.apps.googleusercontent.com}
-export TAURI_CONFIG=$(PREFIX="$prefix" node -p '
+file="${TMPDIR:-/tmp}/slot2sync-deep-link.json"
+PREFIX="$prefix" node -p '
   const mobile = require("./src-tauri/tauri.conf.json").plugins["deep-link"].mobile;
   mobile.push({ scheme: ["com.googleusercontent.apps." + process.env.PREFIX], pathPrefix: ["/oauth2redirect"] });
-  JSON.stringify({ plugins: { "deep-link": { mobile } } })')
-npm run tauri android dev
+  JSON.stringify({ plugins: { "deep-link": { mobile } } })' > "$file"
+npm run tauri android dev -- --config "$file"
 ```
 
-Os comandos partem da lista de `tauri.conf.json` porque o `TAURI_CONFIG` é aplicado como
-JSON merge patch, que troca o array inteiro: sem isso, o scheme do OneDrive sumiria. O
-`$env:TAURI_CONFIG` e o `export` valem só para aquela sessão do terminal.
+O `--` depois do nome do script é necessário para o `npm` repassar `--config` ao CLI do
+Tauri. Os comandos partem da lista de `tauri.conf.json` porque o arquivo é aplicado como
+JSON merge patch, que troca o array inteiro: sem isso, o scheme do OneDrive sumiria.
 
-Se o `TAURI_CONFIG` faltar ou trouxer o scheme de outro client, o `build.rs` interrompe o
-build do Android com uma mensagem que cita o scheme esperado. Um APK gerado sem essa
-checagem (um build anterior a ela, ou feito fora do CLI do Tauri) mostra o sintoma: o login
-abre no navegador, a conta é escolhida e o navegador não volta ao app.
+Se o `--config` faltar ou trouxer o scheme de outro client, o `build.rs` interrompe o build
+do Android com uma mensagem que cita o scheme esperado. Um APK gerado sem essa checagem (feito
+fora do CLI do Tauri) mostra o sintoma: o login abre no navegador, a conta é escolhida e o
+navegador não volta ao app.
+
+Duas armadilhas depois de rodar localmente:
+
+- **O manifest fica com o scheme local.** O `tauri android dev` grava o scheme do Google no
+  `AndroidManifest.xml` versionado. A CI recusa um PR cujo manifest contenha
+  `com.googleusercontent.apps.`, então descarte essa mudança antes do commit:
+  `git checkout -- src-tauri/gen/android/app/src/main/AndroidManifest.xml`.
+- **Trocar de client pode manter o scheme antigo.** O plugin `deep-link` guarda em cache, no
+  diretório de build do cargo, a configuração que gerou o manifest. Se depois de trocar o
+  client ID o manifest continuar com o scheme anterior, limpe esse cache e rode de novo:
+  `cargo clean -p tauri-plugin-deep-link --target <alvo>` (por exemplo,
+  `aarch64-linux-android`).
 
 ## Revisar periodicamente os ignores do cargo-audit
 
@@ -153,6 +175,5 @@ transitivo via `plist`/`tauri-winrt-notification`, sem correção possível por
 
 ## Itens sem data prevista
 
-Ver [roadmap](../roadmap.md) para: drop de privilégios no startup (Windows), seção
-"Sobre" no `SettingsModal`, `THIRD_PARTY_LICENSES.txt` no instalador e
-assinatura/notarização macOS (falta certificado Apple Developer).
+Ver [roadmap](../roadmap.md) para o que ainda não tem data, como assinatura/notarização
+macOS (falta certificado Apple Developer) e a reativação dos jobs Android.

@@ -9,9 +9,10 @@ O app vive na bandeja:
 
 - **Fechar a janela** apenas a esconde (`prevent_close` + `hide`). O app continua
   rodando: watcher e syncs automáticos seguem ativos.
-- O **menu da tray** oferece: **Abrir** (mostra e foca a janela, também no clique
-  esquerdo do ícone), **Sincronizar agora** (sync bidirecional manual em background) e
-  **Sair** (roda o sync de despedida e então encerra o processo).
+- O **menu da tray** oferece: **Open** (mostra e foca a janela, também no clique
+  esquerdo do ícone), **Sync now** (sync bidirecional manual em background) e
+  **Quit** (roda o sync de despedida e então encerra o processo). O menu é nativo e fica
+  sempre em inglês (ver [Internacionalização](./internacionalizacao.md)).
 
 Todas as operações de janela/tray são feitas no Rust, então não exigem permissões novas
 nas capabilities do Tauri: o sistema de permissões só controla o que o frontend (JS)
@@ -19,12 +20,12 @@ invoca.
 
 Ver [Decisões técnicas](../decisoes/decisoes-tecnicas.md#app-vive-na-tray-fechar-a-janela-sair).
 
-## Por que o sync de despedida fica no "Sair", não no `ExitRequested`
+## Por que o sync de despedida fica no "Quit", não no `ExitRequested`
 
-O sync de despedida roda no handler do menu **"Sair"** (uma saída intencional e
+O sync de despedida roda no handler do menu **"Quit"** (uma saída intencional e
 controlável) e não no evento `ExitRequested` do runtime, que exigiria prevenir a saída
 e re-disparar o `exit` depois do sync assíncrono terminar. Como fechar a janela apenas
-esconde, o único caminho de saída real do app passa pelo "Sair", então o sync de
+esconde, o único caminho de saída real do app passa pelo "Quit", então o sync de
 despedida sempre roda quando o usuário efetivamente encerra o Slot2Sync.
 
 ## Último sync compartilhado
@@ -49,10 +50,11 @@ Ver [Decisões técnicas](../decisoes/decisoes-tecnicas.md#notificacoes-de-erro-
 
 ## Fluxo do frontend
 
-A interface é uma aplicação React de página única (sem router), organizada em quatro
-telas (Visão geral, Emulador, Atividade e Configurações) trocadas por estado local no
-componente raiz. No desktop, a navegação é uma barra lateral fixa; abaixo de 700px ela vira
-uma barra de abas no rodapé, e a página de emulador ganha um botão de voltar. Um assinante
+A interface é uma aplicação React de página única (sem router), organizada em cinco
+telas (Visão geral, Emulador, Conflitos, Atividade e Configurações) trocadas por estado local
+no componente raiz. No desktop, a navegação é uma barra lateral fixa, com o item Conflitos e
+a contagem de pendentes; abaixo de 700px ela vira uma barra de abas no rodapé, e as páginas
+de emulador e de conflitos ganham um botão de voltar. Um assinante
 único dos eventos de sync e de status de emulador distribui o estado consolidado para a
 barra superior (progresso, último sync, erro), o botão de sincronizar e a lista de
 emuladores. Adicionar um emulador abre o seletor de pasta nativo do sistema e envia o
@@ -62,8 +64,10 @@ inline, com a opção de cadastro manual.
 Aparência (claro/escuro) segue a preferência do sistema operacional por padrão; escolher
 Claro ou Escuro nas Configurações grava a preferência só no `localStorage` do webview: é
 puramente de exibição, então não cruza a boundary IPC. Categorias de sync e padrões de
-exclusão, que antes viviam nas Configurações globais, agora ficam na própria página do
-emulador, junto com o que mais afeta só ele (conflitos, pendências, jogos sincronizados).
+exclusão ficam na própria página do emulador, junto com o que mais afeta só ele (aviso de
+conflitos, pendências, jogos sincronizados). A escolha da versão em cada conflito fica na
+página Conflitos, que reúne os de todos os emuladores (ver
+[Sincronização e conflitos](./sincronizacao-e-conflitos.md#resolucao-de-conflitos)).
 
 ### Sistema de design
 
@@ -95,8 +99,9 @@ e evento `emulator:status`.
 3. Feche a janela no X → o app continua na bandeja; clique no ícone → a janela volta;
 4. Abra o emulador → o status na barra lateral e no tile vira "Em execução" e dispara o
    sync direcionado;
-5. Abra a página do emulador → resolva um conflito ou ajuste as categorias de sync;
-6. Menu da tray → Sair → roda o sync de despedida e encerra.
+5. Abra a página do emulador → ajuste as categorias de sync; com um conflito pendente,
+   "Resolver conflitos" leva à página Conflitos, onde as escolhas são aplicadas em lote;
+6. Menu da tray → Quit → roda o sync de despedida e encerra.
 
 > **Notificações em dev**: no Windows, notificações nativas podem não aparecer até o app
 > estar instalado (registro do AppUserModelID no WebView2): é limitação do SO, não do

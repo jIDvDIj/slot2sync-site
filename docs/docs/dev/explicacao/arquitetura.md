@@ -26,7 +26,7 @@ A comunicação acontece exclusivamente pela **boundary do Tauri**: comandos
 │  ════════▼══════════ BOUNDARY TAURI ┴══════════════════════════════         │
 │          │                          │                                       │
 │  ┌───────▼──────────┐      ┌────────┴────────┐                              │
-│  │   commands.rs    │      │    events.rs    │   (src-tauri)                │
+│  │   commands.rs    │      │    events/      │   (src-tauri)                │
 │  └───────┬──────────┘      └────────▲────────┘                              │
 │          │                          │                                       │
 │  ┌───────▼──────────────────────────┴──────────────────────────────┐        │
@@ -88,18 +88,24 @@ Detalhes do motor de diff/conflito em [Sincronização e conflitos](./sincroniza
 Todos convergem para o mesmo ponto de entrada do `SyncEngine`, o que mantém o comportamento
 idêntico independente de quem disparou.
 
-| Gatilho | Origem | Direção |
-| --- | --- | --- |
-| Iniciar o Slot2Sync | setup do Tauri | Bidirecional |
-| Sync manual | comando `sync_now` / tray | Bidirecional |
-| Fechar o Slot2Sync (Sair da tray) | handler do menu "Sair", antes de `app.exit` | Bidirecional |
-| Emulador abriu | process watcher | Drive → Local |
-| Emulador fechou | process watcher | Local → Drive |
-| Arquivo mudou no disco (com debounce) | filesystem watcher (`notify`) | Local → Drive |
+| Gatilho | Origem | Direção | Plataforma |
+| --- | --- | --- | --- |
+| `startup`: iniciar o Slot2Sync | setup do Tauri | Bidirecional | desktop e mobile |
+| `manual`: sincronizar agora | comando `sync_now` / tray | Bidirecional | desktop e mobile |
+| `shutdown`: sair pela tray | handler do menu "Quit", antes de `app.exit` | Bidirecional | desktop |
+| `emulator-start`: emulador abriu | process watcher | Remoto → Local | desktop |
+| `emulator-stop`: emulador fechou | process watcher | Local → Remoto | desktop |
+| `file-change`: arquivo mudou no disco (com debounce) | filesystem watcher (`notify`) | Local → Remoto | desktop |
+| `scheduled`: verificação periódica | timer com jitter de ±25% | Bidirecional | desktop |
+| `foreground`: app voltou à tela | evento `tauri://resume` | Bidirecional | mobile |
+| `background`: app foi para segundo plano | evento `tauri://pause` | Local → Remoto | mobile |
 
-`manual`, o sync de saída (shutdown) e o watcher de filesystem (`file-change`) nunca são
-desativáveis pelo usuário; só os três automáticos (startup/emulator-start/emulator-stop) têm
-toggle em [Configurações](./configuracoes.md#sincronizacao-automatica-verificacao-periodica-e-banda-aba-sincronizacao).
+Só `startup`, `emulator-start` e `emulator-stop` têm toggle em
+[Configurações](./configuracoes.md#sincronizacao-automatica-verificacao-periodica-e-banda-aba-sincronizacao);
+`scheduled` tem o intervalo configurável (0 desliga). `manual`, `shutdown`, `file-change`,
+`foreground` e `background` não são desativáveis pelo usuário. A verificação periódica e o
+`file-change` não disparam enquanto algum emulador estiver aberto, e nenhum gatilho
+sincroniza um emulador com conflito pendente.
 
 ## Módulos do backend
 
@@ -108,12 +114,12 @@ toggle em [Configurações](./configuracoes.md#sincronizacao-automatica-verifica
 | Módulo | Responsabilidade |
 | --- | --- |
 | `commands.rs` | Boundary única: todos os `#[tauri::command]`. Sem lógica de negócio: só orquestra os módulos abaixo. |
-| `events.rs` | Nomes dos eventos emitidos ao frontend. |
+| `events/` | Nomes dos eventos emitidos ao frontend (`mod.rs`) e o barramento interno (`bus.rs`) pelo qual o motor publica eventos, repassados ao frontend por uma ponte no `lib.rs`. |
 | `constants.rs` | Nomes de pastas do Drive, chaves de segredo, parâmetros de runtime: zero magic strings no resto do código. |
 | `error.rs` | `AppError` unificado, serializado para o frontend como `{ code, message, detail }`. |
-| `state.rs` | `AppState` gerenciado pelo Tauri: handles de `auth`, `db`, `storage` e `engine`. |
+| `state.rs` | `AppState` gerenciado pelo Tauri: handles de `auth`, `db`, `engine`, `last_sync`, `storage`, cliente HTTP e `SecretStore` compartilhados, e o controle de desligamento. |
 | `auth/` | OAuth2 + PKCE parametrizado por provedor, troca/renovação de token. |
-| `secrets.rs` | Trait `SecretStore`: abstrai onde o refresh token é guardado (keyring no desktop, storage próprio no mobile). Ver [Autenticação](./autenticacao.md). |
+| `secrets.rs` / `secret_cipher.rs` | Trait `SecretStore`: abstrai onde o refresh token e o `device_id` são guardados (keyring no desktop; no mobile, SQLite com valores cifrados por chave do Android Keystore, via `secret_cipher.rs`). Ver [Autenticação](./autenticacao.md). |
 | `remote/` | Trait `RemoteProvider` (a única porta que o `SyncEngine` conhece), tipos genéricos e transporte HTTP com retry/backoff compartilhado pelos provedores OAuth. Ver [Provedores de storage](./provedores-de-storage.md). |
 | `drive/`, `dropbox/`, `onedrive/`, `folder/` | Implementações concretas de `RemoteProvider`: API do Google Drive v3, API v2 do Dropbox, Microsoft Graph, e leitura/escrita direta numa pasta local/de rede. |
 | `emulator/` | Catálogo declarativo de perfis (`profiles.toml`) e detecção/descoberta automática. Ver [Referência: Perfis de emulador](../referencia/perfis-emulador.md). |
@@ -125,7 +131,7 @@ toggle em [Configurações](./configuracoes.md#sincronizacao-automatica-verifica
 | `backups.rs` / `versioning.rs` | Backup local antes de sobrescritas e histórico de versões arquivadas por arquivo. |
 | `device.rs` | Identidade estável do dispositivo (UUID), usada para atribuir autoria de conflito. |
 
-O frontend (`src/`) segue o mesmo princípio: as quatro telas ficam em `pages/`, a navegação
+O frontend (`src/`) segue o mesmo princípio: as cinco telas ficam em `pages/`, a navegação
 (barra lateral/abas, barra superior) em `shell/`, componentes reutilizáveis em `components/`,
 lógica de busca/estado por assunto em `hooks/` (um hook por domínio: auth, emuladores,
 configurações, eventos de sync, etc.), e toda chamada `invoke` passa por `lib/ipc.ts`. Ver
@@ -135,7 +141,9 @@ configurações, eventos de sync, etc.), e toda chamada `invoke` passa por `lib/
 
 Criada automaticamente, de forma idempotente, com escopo restrito ao próprio app (`drive.file`
 no Drive; App Folder no Dropbox; pasta especial `approot` no OneDrive): o mesmo layout lógico
-vale para os quatro provedores, só muda como cada um materializa "pasta":
+vale para os quatro provedores, só muda como cada um materializa "pasta". A pasta `config/`
+faz parte do layout, mas a categoria está desativada no backend, então nada é enviado para
+ela hoje:
 
 ```
 Slot2Sync/
