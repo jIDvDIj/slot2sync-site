@@ -1,4 +1,68 @@
-# Privacidade e dados
+# Política de Privacidade
+
+Vigente desde 15 de dezembro de 2026. Contato: [contato@slot2sync.com](mailto:contato@slot2sync.com).
+
+Esta política descreve como o aplicativo Slot2Sync, um projeto de código aberto, acessa, usa,
+armazena e compartilha dados, incluindo os dados da sua conta Google. O Slot2Sync não opera
+servidores que recebam os seus dados: o aplicativo conversa direto com o Google, a partir do
+seu dispositivo.
+
+## Dados da sua conta Google
+
+Ao conectar o Google Drive, o aplicativo pede três permissões:
+
+| Permissão | Para que é usada |
+| --- | --- |
+| `openid` e `email` | Obter o endereço de e-mail da conta, para mostrar no aplicativo qual conta está conectada |
+| `drive.file` | Criar, ler e atualizar os arquivos que o próprio Slot2Sync grava no seu Google Drive |
+
+O e-mail e os tokens de acesso ficam guardados no seu dispositivo. O e-mail também é
+registrado no arquivo de log local do aplicativo.
+
+## Dados gravados no seu Google Drive
+
+Além dos saves e savestates, o aplicativo grava na pasta `Slot2Sync` informações usadas na
+sincronização: nomes dos arquivos (que podem identificar os jogos), datas, tamanhos, códigos
+de verificação do conteúdo, o nome que você deu ao dispositivo e um identificador gerado para
+ele.
+
+## Compartilhamento e uso dos dados
+
+Os dados são usados apenas para sincronizar os seus arquivos e mostrar o estado da
+sincronização no aplicativo. O Slot2Sync não vende, não aluga e não transfere dados a
+terceiros, não os usa para publicidade e não os usa para treinar modelos de inteligência
+artificial. O desenvolvedor não tem acesso à sua conta nem aos seus arquivos.
+
+O uso e a transferência, pelo Slot2Sync, de informações recebidas das APIs do Google seguem a
+[Política de Dados do Usuário dos Serviços de API do Google](https://developers.google.com/terms/api-services-user-data-policy),
+incluindo os requisitos de Uso Limitado (Limited Use).
+
+*Slot2Sync's use and transfer of information received from Google APIs to any other app will
+adhere to the Google API Services User Data Policy, including the Limited Use requirements.*
+
+## Outras conexões e relatos de erro
+
+O aplicativo consulta o GitHub para verificar e baixar atualizações. Não há telemetria nem
+ferramentas de análise de uso no aplicativo.
+
+O arquivo de diagnóstico só é criado quando você pede, e fica no seu dispositivo até você
+decidir enviá-lo. Ele contém configurações, a lista de arquivos sincronizados, conflitos,
+pendências e o final do log, que pode incluir o seu e-mail e caminhos de pastas. Confira o
+conteúdo antes de anexá-lo a um relato público.
+
+## Revogar o acesso e apagar os dados
+
+- **Desconectar no aplicativo** apaga os tokens guardados no dispositivo.
+- **Revogar a permissão** é feito em
+  [myaccount.google.com/permissions](https://myaccount.google.com/permissions).
+- **Apagar os arquivos na nuvem** é feito por você, excluindo a pasta `Slot2Sync` no Google
+  Drive.
+- **Apagar os dados locais** (banco de dados, logs e backups) é feito excluindo a pasta de
+  dados do Slot2Sync no dispositivo, que pode permanecer após a desinstalação.
+
+Dúvidas e pedidos sobre dados podem ser enviados para
+[contato@slot2sync.com](mailto:contato@slot2sync.com). Mudanças nesta política são publicadas
+nesta página, com a nova data de vigência.
 
 ## Acesso mínimo ao Google Drive
 
