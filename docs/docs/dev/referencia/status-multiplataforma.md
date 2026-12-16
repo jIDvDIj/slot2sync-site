@@ -16,7 +16,7 @@ acesso a arquivos e de gatilhos**:
 
 | Aspecto | Desktop | Mobile (Android/iOS) |
 | --- | --- | --- |
-| Gatilhos de sync | abrir o app, abrir/fechar emulador (`sysinfo`), mudança de arquivo, verificação periódica, manual, sair pela bandeja | abrir o app, voltar ao app (bidirecional), sair para segundo plano (só envio), manual; não há como detectar o emulador (sandbox) |
+| Gatilhos de sync | abrir o app, abrir/fechar emulador (`sysinfo`), mudança de arquivo, verificação periódica, manual, sair pela bandeja | manual e abrir o app (desligado por padrão); não há como detectar o emulador (sandbox) |
 | Acesso aos saves de outro app | caminho de filesystem direto | Concessão explícita (SAF / Document Picker) |
 | "Subir com o sistema" (autostart) | sim | não existe |
 | Bandeja / janela escondível | sim | não existe (webview único) |
@@ -24,22 +24,22 @@ acesso a arquivos e de gatilhos**:
 | Redirect do OAuth | loopback em `127.0.0.1` | deep link (custom scheme por provedor) |
 | Provedor "pasta local/de rede" | sim (diálogo nativo de pasta) | não (nenhum caminho de filesystem direto sem SAF) |
 
-Decisão de produto: no mobile o modelo é "configura a pasta uma vez e sincroniza ao abrir,
-ao voltar ao app e ao sair dele", sem monitorar o emulador.
+Decisão de produto: no mobile o modelo é "configura a pasta uma vez e sincroniza quando a
+pessoa pede (ou ao abrir, se ela ligar)", sem monitorar o emulador.
 
 ## Status por fase
 
 | Fase | Descrição | Status |
 | --- | --- | --- |
 | 0: Compilação mobile (cfg gating) | `sysinfo`/autostart/tray/watcher isolados atrás de `#[cfg(desktop)]`; validado compilando para `aarch64-linux-android` via NDK. | ✅ Concluída |
-| 1: Desktop completo (Linux/Steam Deck/macOS) | Descoberta e perfis já são cross-platform (`data_dirs` por SO, incluindo caminhos Flatpak de Steam Deck/EmuDeck). Builds `.dmg`/`.deb`/AppImage já rodam via runners hospedados do GitHub Actions (`macos-latest`/`ubuntu-22.04` em `release.yml`), sem depender de máquina própria. O que falta é notarização/assinatura Apple e o empacotamento Flatpak específico (o Tauri não gera Flatpak nativamente). | 🟡 Em andamento |
+| 1: Desktop completo (Linux/Steam Deck/macOS) | Descoberta e perfis já são cross-platform (`data_dirs` por SO, incluindo caminhos Flatpak de Steam Deck/EmuDeck). O release publica Windows e Linux (`.deb`, `.rpm`, AppImage); o macOS está desligado no `release.yml`. Faltam notarização/assinatura Apple e o empacotamento Flatpak (o Tauri não gera Flatpak nativamente). | 🟡 Windows e Linux publicados |
 | 2: Abstração de storage (`LocalStorage`/`FileLoc`) | Todo I/O do engine isolado atrás do trait; `DesktopStorage` implementa via `tokio::fs`. | ✅ Concluída |
 | 3: Scaffolding Android | SDK/NDK, `tauri android init`, APK debug em device físico. | ✅ Concluída |
-| 4: Plugin nativo de acesso a saves (SAF/bookmarks) | Lado Rust (`MobileStorage`, `PluginBridge`) pronto e validado por compilação Android. Esqueleto Kotlin (`StoragePlugin.kt`) escrito, não validado em device. iOS (Swift) não implementado. | 🟡 Interface Rust pronta |
+| 4: Plugin nativo de acesso a saves (SAF/bookmarks) | Lado Rust (`MobileStorage`, `PluginBridge`) e plugin Kotlin (`StoragePlugin.kt`, via SAF) prontos e validados em emulador Android. iOS (Swift) não implementado. | ✅ Android |
 | 5: OAuth mobile (deep link) | Client Google do tipo Android com redirect no scheme do client ID invertido, passado ao build por `--config`; Dropbox e OneDrive com redirect próprio por variável de build. Sem servidor intermediário. | ✅ Concluída |
 | 6: Keyring mobile (`SecretStore`) | Trait `SecretStore`; `KeyringStore` (desktop) e `SqliteSecretStore` (mobile, tabela `secrets`, valores cifrados por um plugin nativo com chave do Android Keystore). Dados do app fora do backup do dispositivo. Plugin equivalente no iOS não implementado. | ✅ Android |
-| 7: Gatilhos e UI mobile | `resume`/`pause` como gatilhos de sync; `AddEmulatorDialog`/`SettingsPage` e outros componentes adaptados por plataforma (`usePlatform`/`isMobile`). | ✅ Concluída |
-| 8: Empacotamento e distribuição mobile | Assinatura do APK pela keystore de release (lida de `keystore.properties`, gerado só no CI) e job `android` no `release.yml` existem, mas os jobs `android` e `android-check` seguem com `if: false`: o release publica só os builds desktop. iOS (App Store) não iniciado. | 🟡 Desativado no CI |
+| 7: Gatilhos e UI mobile | Sync manual e, se ligado, ao abrir o app; componentes adaptados por plataforma (`usePlatform`/`isMobile`) e voltar do Android integrado à navegação. | ✅ Concluída |
+| 8: Empacotamento e distribuição mobile | O `release.yml` publica um APK `aarch64` assinado com a keystore de release, com atestação, e a CI faz `cargo check` para Android (`android-check`). iOS (App Store) não iniciado. | ✅ Android |
 
 ## Onde rodar o quê
 

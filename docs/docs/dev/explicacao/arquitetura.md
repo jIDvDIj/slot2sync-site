@@ -97,13 +97,12 @@ idêntico independente de quem disparou.
 | `emulator-stop`: emulador fechou | process watcher | Local → Remoto | desktop |
 | `file-change`: arquivo mudou no disco (com debounce) | filesystem watcher (`notify`) | Local → Remoto | desktop |
 | `scheduled`: verificação periódica | timer com jitter de ±25% | Bidirecional | desktop |
-| `foreground`: app voltou à tela | evento `tauri://resume` | Bidirecional | mobile |
-| `background`: app foi para segundo plano | evento `tauri://pause` | Local → Remoto | mobile |
 
 Só `startup`, `emulator-start` e `emulator-stop` têm toggle em
 [Configurações](./configuracoes.md#sincronizacao-automatica-verificacao-periodica-e-banda-aba-sincronizacao);
-`scheduled` tem o intervalo configurável (0 desliga). `manual`, `shutdown`, `file-change`,
-`foreground` e `background` não são desativáveis pelo usuário. A verificação periódica e o
+`scheduled` tem o intervalo configurável (0 desliga). `manual`, `shutdown` e `file-change`
+não são desativáveis pelo usuário. No mobile, `startup` vem desligado, e o app não sincroniza
+ao sair nem ao voltar. A verificação periódica e o
 `file-change` não disparam enquanto algum emulador estiver aberto, e nenhum gatilho
 sincroniza um emulador com conflito pendente.
 
