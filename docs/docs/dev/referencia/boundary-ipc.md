@@ -147,7 +147,7 @@ ponta quando há credenciais embutidas, mas ficam com o botão desativado na UI.
 | `sync:conflict` | `Conflict` | Conflito detectado (ambos os lados mudaram). |
 | `conflict:resolve-progress` | `ConflictResolveProgress` | Progresso de `resolve_conflicts`: `{ completed, total }`, emitido com `completed = 0` no início e a cada item processado. |
 | `sync:state-changed` | `SyncStateChangedEvent` | Transição do `SyncState` do motor. `Conflict`/`Error` são momentâneos: o `sync_all` segue para os demais emuladores e volta a `idle` só ao fim da leva. |
-| `auth:status` | `AuthStatus` | Após `connect_google_drive`/`connect_dropbox`/`connect_onedrive`/`disconnect_provider`. |
+| `auth:status` | `AuthStatus` | Após `connect_google_drive`/`connect_dropbox`/`connect_onedrive`/`disconnect_provider`, e quando um sync descobre que o provedor recusou o login salvo (`needsReauth: true`). |
 | `emulator:status` | `EmulatorStatusEvent` | Emulador monitorado abriu ou fechou (process watcher). |
 | `sync:cancelled` | `SyncSummary` | Sync interrompido pelo desligamento do app (menu "Quit" da tray): as operações que faltavam não foram executadas. |
 | `log:entry` | `LogEntry` | Linha de log em tempo real, só publicada enquanto a janela de diagnóstico está aberta (`set_log_streaming`). |
@@ -167,6 +167,10 @@ ativo: ver [Provedores de storage](../explicacao/provedores-de-storage.md)), `Se
 `ConflictResolveProgress`, `SyncErrorEvent`, `EmulatorStatusEvent`, `PendingOp` (inclui `priority`), `QueuedOp` + `SyncQueueSnapshot`,
 `FileVersion`, `BackupEntry`, `SyncStateSnapshot` + `SyncStateChangedEvent` + `SyncStateKind`,
 `ErrorEntry`, `LogEntry`, `UpdateInfo`, `AppPanicPayload`.
+
+`AuthStatus { connected, email, needsReauth }`: `needsReauth` indica que o provedor recusou o
+login salvo. A conta continua conectada na interface, o sync fica parado e um botão na própria tela
+oferece o novo login.
 
 ## Erros
 

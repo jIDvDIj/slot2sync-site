@@ -114,7 +114,7 @@ existe no mobile.
   [Sincronização e conflitos](./sincronizacao-e-conflitos.md)).
 - **Access token**: só em memória, renovado automaticamente quando faltam menos de 60s para
   expirar; nunca persiste.
-- **Tokens nunca cruzam a boundary IPC.** O frontend só recebe `AuthStatus { connected, email }`.
+- **Tokens nunca cruzam a boundary IPC.** O frontend só recebe `AuthStatus { connected, email, needsReauth }`.
 
 ## Configuração de credenciais (desenvolvimento)
 
