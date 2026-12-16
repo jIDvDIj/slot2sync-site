@@ -6,16 +6,16 @@ Registro consolidado das decisões de design e seus trade-offs. Formato leve de 
 
 ---
 
-## Frontend "burro", backend "inteligente"
+## Onde fica cada lógica
 
 **Contexto**: app Tauri tem duas linguagens; onde colocar a lógica?
 
-**Escolha**: 100% da lógica de negócio no Rust. O React só dispara comandos e renderiza
-estado recebido por eventos.
+**Escolha**: sync, arquivos, credenciais e persistência ficam no Rust. A interface faz o que
+for necessário para ser clara e rápida: navegação, estado de tela, formatação e otimizações.
 
-**Justificativa**: evita estado duplicado entre JS e Rust; mantém credenciais e tokens
-fora do contexto JS (superfície de ataque menor); torna o frontend trivialmente
-substituível. Custo: todo dado de UI precisa cruzar a boundary explicitamente.
+**Justificativa**: evita estado de negócio duplicado entre JS e Rust e mantém credenciais e
+tokens fora do contexto JS (superfície de ataque menor), sem limitar a experiência de uso.
+Custo: todo dado de negócio precisa cruzar a boundary explicitamente.
 
 ---
 
