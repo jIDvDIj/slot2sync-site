@@ -16,7 +16,7 @@ acesso a arquivos e de gatilhos**:
 
 | Aspecto | Desktop | Mobile (Android/iOS) |
 | --- | --- | --- |
-| Gatilhos de sync | abrir o app, abrir/fechar emulador (`sysinfo`), mudança de arquivo, verificação periódica, manual, sair pela bandeja | abrir o app, voltar ao app (bidirecional), sair para segundo plano (só envio), manual; não há como detectar o emulador (sandbox) |
+| Gatilhos de sync | abrir o app, abrir/fechar emulador (`sysinfo`), mudança de arquivo, verificação periódica, manual, sair pela bandeja | manual e abrir o app (desligado por padrão); não há como detectar o emulador (sandbox) |
 | Acesso aos saves de outro app | caminho de filesystem direto | Concessão explícita (SAF / Document Picker) |
 | "Subir com o sistema" (autostart) | sim | não existe |
 | Bandeja / janela escondível | sim | não existe (webview único) |
@@ -24,8 +24,8 @@ acesso a arquivos e de gatilhos**:
 | Redirect do OAuth | loopback em `127.0.0.1` | deep link (custom scheme por provedor) |
 | Provedor "pasta local/de rede" | sim (diálogo nativo de pasta) | não (nenhum caminho de filesystem direto sem SAF) |
 
-Decisão de produto: no mobile o modelo é "configura a pasta uma vez e sincroniza ao abrir,
-ao voltar ao app e ao sair dele", sem monitorar o emulador.
+Decisão de produto: no mobile o modelo é "configura a pasta uma vez e sincroniza quando a
+pessoa pede (ou ao abrir, se ela ligar)", sem monitorar o emulador.
 
 ## Status por fase
 

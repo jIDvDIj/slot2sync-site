@@ -40,9 +40,8 @@ A aba Sincronização reúne três seções:
 | `emulator-start` | Download antes de o emulador abrir | ligado |
 | `emulator-stop` | Upload ao fechar o emulador | ligado |
 
-Só esses três têm toggle aqui. `manual`, o sync de despedida (`shutdown`), o watcher de
-filesystem (`file-change`, ver [Monitoramento de processos](./monitoramento-processos.md)) e
-os gatilhos mobile (`foreground`/`background`) não são desativáveis pelo usuário (lista
+Só esses três têm toggle aqui. `manual`, o sync de despedida (`shutdown`), e o watcher de
+filesystem (`file-change`, ver [Monitoramento de processos](./monitoramento-processos.md)) não são desativáveis pelo usuário (lista
 completa em [Arquitetura](./arquitetura.md#os-gatilhos-de-sincronizacao)). O gate dos três configuráveis fica **na origem de cada gatilho**
 (no ponto de inicialização, no consumidor do watcher), nunca dentro do `SyncEngine`: assim o
 motor de sync continua "burro" e o botão "Sincronizar agora" nunca é afetado por essas
