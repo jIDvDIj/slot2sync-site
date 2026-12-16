@@ -45,7 +45,7 @@ filesystem (`file-change`, ver [Monitoramento de processos](./monitoramento-proc
 os gatilhos mobile (`foreground`/`background`) não são desativáveis pelo usuário (lista
 completa em [Arquitetura](./arquitetura.md#os-gatilhos-de-sincronizacao)). O gate dos três configuráveis fica **na origem de cada gatilho**
 (no ponto de inicialização, no consumidor do watcher), nunca dentro do `SyncEngine`: assim o
-motor de sync continua "burro" e o botão "Sincronizar agora" nunca é afetado por essas
+motor de sync não precisa conhecer essas opções e o botão "Sincronizar agora" nunca é afetado por essas
 configurações, mesmo com todos os automáticos desligados. Desligar um gatilho automático não
 esconde do usuário que o emulador está rodando: o evento de status é sempre emitido, só a
 transferência em si é que fica condicionada ao flag.
