@@ -154,7 +154,7 @@ do Android com uma mensagem que cita o scheme esperado. Um APK gerado sem essa c
 fora do CLI do Tauri) mostra o sintoma: o login abre no navegador, a conta é escolhida e o
 navegador não volta ao app.
 
-Duas armadilhas depois de rodar localmente:
+Três armadilhas depois de rodar localmente:
 
 - **O manifest fica com o scheme local.** O `tauri android dev` grava o scheme do Google no
   `AndroidManifest.xml` versionado. A CI recusa um PR cujo manifest contenha
@@ -165,6 +165,10 @@ Duas armadilhas depois de rodar localmente:
   client ID o manifest continuar com o scheme anterior, limpe esse cache e rode de novo:
   `cargo clean -p tauri-plugin-deep-link --target <alvo>` (por exemplo,
   `aarch64-linux-android`).
+- **Depois de restaurar o manifest, o APK pode sair sem o scheme.** O plugin não grava o
+  manifest de novo enquanto o cache estiver válido, e o build termina sem erro, mas o login não
+  volta ao app. O mesmo `cargo clean -p tauri-plugin-deep-link --target <alvo>` antes do
+  próximo build resolve.
 
 ## Revisar periodicamente os ignores do cargo-audit
 
