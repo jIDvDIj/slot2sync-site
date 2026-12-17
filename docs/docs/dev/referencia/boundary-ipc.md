@@ -61,7 +61,7 @@ build tem o client deles.
 | `pick_emulator_folder` **mobile-only** | `String` | Abre o seletor nativo SAF e retorna a URI da árvore concedida. |
 | `detect_emulator_mobile` **mobile-only** | `Option<EmulatorProfile>` | Reconhece o emulador numa árvore SAF testando o catálogo de `profiles.toml` via chamadas assíncronas ao plugin nativo. |
 | `detect_emulator` | `Option<EmulatorProfile>` | Reconhece o emulador numa pasta do filesystem (desktop) via marcadores declarados em `profiles.toml`. |
-| `add_emulator` | `EmulatorProfile` | Detecta e registra o emulador. No mobile usa o caminho assíncrono (URI SAF); no desktop, `detect_emulator`. |
+| `add_emulator` | `EmulatorProfile` | Registra o emulador da pasta. No desktop, o argumento opcional `name` dispensa a detecção e as pastas de saves e savestates ausentes são criadas. No mobile usa a detecção assíncrona (URI SAF). |
 | `add_emulator_manual` | `EmulatorProfile` | Registra um emulador com pastas informadas manualmente (fallback quando a detecção falha). Não sobrescreve um já existente. |
 | `discover_emulators` | `Vec<DiscoveredEmulator>` | Varre locais conhecidos e (no Windows) o registro por emuladores do catálogo instalados. Não persiste, é sugestão. |
 | `list_emulators` | `Vec<EmulatorProfile>` | Emuladores registrados. |

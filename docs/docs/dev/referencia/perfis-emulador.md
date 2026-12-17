@@ -35,7 +35,10 @@ via `include_str!` e parseada uma vez (`OnceLock`). Campos:
 | `saves` / `states` / `config` | Pastas a sincronizar, relativas à base. |
 | `exclude` | Padrões glob ignorados por padrão (ex.: temporários e cache do próprio emulador). |
 | `data_dirs.{windows,macos,linux}` | Locais padrão de instalação, com placeholders (`{documents}`, `{localappdata}`, `{appdata}`, `{config}`, `{home}`) resolvidos via crate `dirs`. Usado pela descoberta automática. Inclui variantes Flatpak (Steam Deck/EmuDeck) no Linux. |
-| `registry.uninstall_names` / `registry.app_paths` | Só Windows: confirmam instalação via registro mesmo sem pasta de dados ainda. |
+| `registry.uninstall_names` / `registry.app_paths` | Só Windows: confirmam a instalação e apontam a pasta do programa (`InstallLocation`; na falta dela, `UninstallString` ou `DisplayIcon`). |
+| `steam_dirs` | Nomes de pasta em `steamapps/common`, procurados em todas as bibliotecas da Steam. |
+| `portable_markers` / `portable_unless` | Arquivos ao lado do programa que indicam (ou desfazem) uma instalação portátil. |
+| `data_in_install_dir` | O programa guarda os dados na própria pasta (RetroArch). |
 
 Hoje o catálogo tem quatro entradas:
 
@@ -66,14 +69,16 @@ sistema não concede a raiz do armazenamento, então a pessoa escolhe a pasta do
    numa árvore SAF no Android): o usuário aponta uma pasta raiz; o backend testa cada spec do
    catálogo contra ela. `None` = nenhum casou.
 2. **Descoberta automática de instalações** (`discover_emulators`): varre os
-   `data_dirs` do SO atual e, no Windows, o registro, para sugerir emuladores já
-   instalados sem o usuário precisar apontar nada. Não persiste nada por si só; a UI
-   ainda chama `add_emulator` com a raiz resolvida. Combina dois sinais independentes:
-   pasta de dados encontrada (`DiscoverySource::DataDir`) e/ou confirmação via registro
-   do Windows (`DiscoverySource::Registry`; os dois juntos são `Both`).
+   `data_dirs` do SO atual e, no Windows, o registro e as bibliotecas da Steam. Cada
+   instalação vira um item com o caminho (duas instalações do RetroArch aparecem
+   separadas; só uma por emulador é cadastrada). Um emulador instalado sem saves também é
+   listado, com `hasSaves` falso, apontando para a pasta onde ele vai gravar. Quando a
+   pasta é desconhecida, `profile` vem nulo e a pessoa escolhe a pasta. A UI chama
+   `add_emulator` com a raiz e o nome, e o backend cria as pastas de saves e savestates
+   que faltarem.
 3. **Fallback manual** (`add_emulator_manual`): para instalações portáteis ou
    emuladores fora do catálogo: o usuário informa nome e pastas (saves/savestates/config)
-   relativas à raiz. Caminhos absolutos ou com `..` são rejeitados; ao menos uma
+   relativas à raiz (no desktop, as que não existirem são criadas). Caminhos absolutos ou com `..` são rejeitados; ao menos uma
    categoria precisa ter pasta. Um emulador manual não tem `process_names`, então os
    gatilhos `emulator-start`/`emulator-stop` não disparam para ele, mas sync `manual` e
    `startup` continuam funcionando normalmente.

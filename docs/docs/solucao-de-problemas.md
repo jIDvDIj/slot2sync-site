@@ -9,6 +9,10 @@ conferir o que está sendo instalado.
 
 ## O Slot2Sync não detectou meu emulador
 
+No computador, a tela **Adicionar emulador** mostra o caminho de cada instalação encontrada,
+mesmo sem saves. Se houver mais de uma, escolha a que você usa. Se a pasta não for encontrada,
+use **Escolher pasta**.
+
 Confirme que apontou para a **pasta raiz** do emulador (a pasta onde ele guarda os dados,
 como a pasta `PPSSPP` em Documentos), não uma subpasta de saves. Se ainda assim ele não for
 reconhecido, o próprio Slot2Sync oferece cadastrá-lo informando o nome e as pastas de saves
