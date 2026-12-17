@@ -7,6 +7,12 @@ eventos; o barramento interno que os publica fica em `events/bus.rs`). Fonte de 
 `src/lib/ipc.ts` (wrappers de `invoke`). Sobre por que esse espelhamento é manual e
 quando isso deve mudar, veja [Geração automática da boundary IPC](../decisoes/geracao-automatica-ipc.md).
 
+## Permissões
+
+Cada comando é declarado em `APP_COMMANDS` (`src-tauri/build.rs`) e liberado um a um nas
+capabilities de desktop e mobile (`allow-<comando>`). Um teste mantém as três listas em sincronia.
+A webview tem uma CSP restritiva e não recebe a API global do Tauri.
+
 ## Comandos
 
 Comandos marcados **desktop** só existem em builds desktop; no mobile o wrapper TS
@@ -34,7 +40,8 @@ sistema" no mobile e a atualização automática não se aplica a lojas de app.
 
 Ver [Provedores de storage](../explicacao/provedores-de-storage.md) para o que cada provedor
 suporta hoje: `connect_dropbox`/`connect_onedrive` existem na boundary e funcionam de ponta a
-ponta quando há credenciais embutidas, mas ficam com o botão desativado na UI.
+ponta quando há credenciais embutidas. A tela de login só mostra o Dropbox e o OneDrive quando o
+build tem o client deles.
 
 | Comando | Retorno | Descrição |
 | --- | --- | --- |
@@ -42,8 +49,10 @@ ponta quando há credenciais embutidas, mas ficam com o botão desativado na UI.
 | `connect_dropbox` | `AuthStatus` | Mesmo fluxo OAuth2+PKCE, para o Dropbox (client público). Mobile: deep link `db-<app key>://oauth2redirect` ou o redirect configurado. |
 | `connect_onedrive` | `AuthStatus` | Mesmo fluxo OAuth2+PKCE, para o OneDrive/Microsoft Graph (client público). Mobile: deep link `msauth://...` configurado em build. |
 | `connect_local_folder` **desktop** | `AuthStatus` | Valida que o caminho informado existe e é gravável (cria se preciso) e o adota como provedor ativo. Sem OAuth. |
+| `get_available_providers` | `ProviderKind[]` | Provedores OAuth que o build consegue conectar. O Google é sempre listado. |
+| `open_privacy_policy` | `void` | Abre a política de privacidade no navegador do sistema. A URL é fixa no backend. |
 | `get_auth_status` | `AuthStatus` | Status do provedor ativo, sem disparar fluxo interativo (provedores OAuth: consulta o keyring/`SecretStore`; pasta local: confere se o caminho salvo ainda existe). |
-| `disconnect_provider` | `AuthStatus` | Desconecta do provedor ativo (qualquer um): remove o refresh token quando OAuth e limpa o cache de IDs de pasta. Emite `auth:status`. |
+| `disconnect_provider` | `AuthStatus` | Desconecta do provedor ativo (qualquer um): remove o refresh token quando OAuth (no Dropbox, revoga antes) e limpa o cache de IDs de pasta. Emite `auth:status`. |
 
 ### Emuladores: detecção e cadastro
 

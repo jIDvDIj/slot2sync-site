@@ -44,6 +44,12 @@ O listener aceita redirect em qualquer porta de `127.0.0.1`, então o client do 
 tipo **Aplicativo para computador** (Desktop app), que não exige registrar URI de redirect no
 console.
 
+Qualquer programa local alcança a porta do loopback, então um pedido com outro `state` é ignorado
+e o login continua esperando. No Android, o mesmo vale para deep links de outro login.
+
+Ao sair, o token do Dropbox é revogado. O do Google não é: a revogação derrubaria a autorização
+da conta em todos os aparelhos. A Microsoft não oferece esse endpoint.
+
 ## Clients nativos, sem intermediário
 
 Cada plataforma usa um client OAuth nativo, e o app fala direto com o token endpoint de cada
